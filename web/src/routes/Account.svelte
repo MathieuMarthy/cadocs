@@ -3,9 +3,11 @@
   import Field from "../components/Field.svelte";
   import Select from "../components/Select.svelte";
   import Shell from "../components/Shell.svelte";
+  import Time from "../components/Time.svelte";
   import { copy } from "../lib/actions";
-  import { api, type User } from "../lib/api";
-  import { Form } from "../lib/form.svelte";
+  import { api, ApiError, type User } from "../lib/api";
+  import { describe, Form } from "../lib/form.svelte";
+  import { addPasskey, onIpAddress, type Passkey, passkeysWork } from "../lib/passkeys";
   import { app, mailFeatures, signOut, updateUser } from "../lib/session.svelte";
   import { currentLanguage, LANGUAGES, t } from "../lib/i18n";
   import { notify } from "../lib/notice.svelte";
@@ -254,6 +256,74 @@
     if (!done) return;
     totpPassword = "";
     if (action !== "codes") updateUser({ ...app.session!.user, totp: false });
+  }
+
+  // Passkeys (ADR 0032): adding one asks the password, or a fresh login for an account with none.
+  let passkeys = $state<Passkey[]>([]);
+  let passkeyName = $state("");
+  let passkeyPassword = $state("");
+  /** Names typed in the rows, by passkey id, until saved. */
+  let drafts = $state<Record<string, string>>({});
+  let passkeySaved = $state(false);
+  const keys = new Form();
+  const keyRows = new Form();
+  /** A list that did not load must not read as none. */
+  let passkeysRead = $state(false);
+  /** The row whose rename the server refused, which shows why. */
+  let renaming = $state("");
+  api<{ passkeys: Passkey[] }>("GET", "/me/passkeys").then(
+    (read) => {
+      passkeys = read.passkeys;
+      passkeysRead = true;
+    },
+    (error) => (keyRows.problem = describe(error)),
+  );
+
+  function explainKey(error: unknown) {
+    if (error instanceof ApiError) return describe(error);
+    if (error instanceof DOMException) {
+      // Cancelled by the person: nothing to say. A credential this account has already: say so.
+      if (error.name === "NotAllowedError") return null;
+      if (error.name === "InvalidStateError") return t("account.passkeyTaken");
+    }
+    return t("login.passkeyFailed");
+  }
+
+  async function addKey(event: SubmitEvent) {
+    event.preventDefault();
+    passkeySaved = false;
+    await keys.run(async () => {
+      const added = await addPasskey(passkeyName, hasPassword ? passkeyPassword : null);
+      passkeys = [...passkeys, added];
+      passkeyName = "";
+      passkeyPassword = "";
+    }, explainKey);
+    // The fields of the form show their own; the others are the ceremony's.
+    const ceremony = Object.keys(keys.fields).filter((field) => !["name", "current_password", "session"].includes(field));
+    if (ceremony.length > 0) keys.problem = t(keys.fields.id === "taken" ? "account.passkeyTaken" : "account.passkeyRefused");
+  }
+
+  async function renameKey(event: SubmitEvent, key: Passkey) {
+    event.preventDefault();
+    passkeySaved = false;
+    const name = drafts[key.id] ?? key.name;
+    renaming = key.id;
+    passkeySaved = await keyRows.run(() => api("PATCH", `/me/passkeys/${key.id}`, { name }));
+    if (passkeySaved) {
+      key.name = name.trim();
+      delete drafts[key.id];
+    }
+  }
+
+  async function removeKey(key: Passkey) {
+    passkeySaved = false;
+    // Gone already, from another tab, is done too.
+    const done = await keyRows.run(() =>
+      api("DELETE", `/me/passkeys/${key.id}`).catch((error) => {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }),
+    );
+    if (done) passkeys = passkeys.filter((other) => other.id !== key.id);
   }
 
   const removal = new Form();
@@ -557,6 +627,73 @@
     {/if}
   </section>
 
+  <section aria-labelledby="passkeys-heading">
+    <h2 id="passkeys-heading">{t("account.passkeys")}</h2>
+    <p class="meta">{t("account.passkeysHint")}</p>
+    {#if passkeysRead && passkeys.length === 0}
+      <p class="meta">{t("account.passkeysNone")}</p>
+    {:else if passkeys.length > 0}
+      <ul class="passkeys" aria-label={t("account.passkeysList")}>
+        {#each passkeys as key (key.id)}
+          <li>
+            <form class="actions" onsubmit={(event) => renameKey(event, key)}>
+              <Field
+                label={t("account.passkeyName", { name: key.name })}
+                value={drafts[key.id] ?? key.name}
+                oninput={(event) => (drafts[key.id] = event.currentTarget.value)}
+                required
+                problem={renaming === key.id ? keyRows.field("name") : null}
+              />
+              <button class="button secondary" disabled={keyRows.busy}>{t("account.passkeyRename")}</button>
+              <Confirm
+                label={t("account.passkeyRemove", { name: key.name })}
+                confirm={t("account.passkeyRemoveConfirm")}
+                danger
+                disabled={keyRows.busy}
+                onconfirm={() => removeKey(key)}
+              />
+            </form>
+            <p class="meta">
+              {t("account.passkeyAdded")} <Time value={key.created_at} /> ·
+              {#if key.last_used_at}
+                {t("account.passkeyUsed")} <Time value={key.last_used_at} />
+              {:else}
+                {t("account.passkeyNeverUsed")}
+              {/if}
+            </p>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if keyRows.problem}<p class="problem" role="alert">{keyRows.problem}</p>{/if}
+    {#if passkeySaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
+    {#if passkeysWork()}
+      <form aria-label={t("account.passkeyAdd")} onsubmit={addKey}>
+        <Field
+          label={t("account.passkeyNewName")}
+          bind:value={passkeyName}
+          required
+          problem={keys.field("name")}
+        />
+        {#if hasPassword}
+          <Field
+            label={t("form.currentPassword")}
+            type="password"
+            bind:value={passkeyPassword}
+            autocomplete="current-password"
+            required
+            problem={keys.field("current_password")}
+          />
+        {/if}
+        {#if keys.problem}<p class="problem" role="alert">{keys.problem}</p>{/if}
+        {#if keys.fields.session}{@render stale(keys)}{/if}
+        <button class="button" disabled={keys.busy}>{t("account.passkeyAdd")}</button>
+      </form>
+    {:else if onIpAddress()}
+      <p class="meta">{t("account.passkeysNoIp")}</p>
+    {/if}
+  </section>
+
   <section aria-labelledby="delete-heading">
     <h2 id="delete-heading">{t("account.delete")}</h2>
     <p class="meta">{t("account.deleteHint")}</p>
@@ -589,6 +726,12 @@
     padding: 0;
     display: grid;
     gap: var(--space-3);
+  }
+  .passkeys {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--space-4);
   }
   .providers li {
     display: flex;
