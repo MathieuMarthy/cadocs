@@ -91,6 +91,10 @@ export const fr: Catalogue = {
   "login.totpAsked":
     "saisissez le code qu'affiche votre application d'authentification, ou l'un de vos codes de secours.",
   "login.totpCode": "code de l'application ou de secours",
+  "login.passkey": "utiliser une clé d'accès",
+  "login.passkeyRefused": "cette clé d'accès ne fonctionne plus ici",
+  "login.passkeyExpired": "la clé d'accès a mis trop de temps. réessayez.",
+  "login.passkeyFailed": "votre navigateur n'a pas pu utiliser de clé d'accès",
   "login.oidc.with": "se connecter avec {provider}",
   "login.oidc.failed":
     "la connexion par votre fournisseur a échoué. réessayez, ou contactez un administrateur.",
@@ -449,6 +453,22 @@ export const fr: Catalogue = {
   "account.deleteHint": "le compte est supprimé définitivement",
   "account.stale": "sans mot de passe, il faut une connexion de moins de 10 minutes : reconnectez-vous d'abord",
   "account.logInAgain": "se reconnecter",
+  "account.passkeys": "clés d'accès",
+  "account.passkeysHint": "une clé d'accès vous connecte avec le verrou de votre appareil, comme une empreinte ou un code PIN, sans mot de passe ni code",
+  "account.passkeysNone": "aucune clé d'accès pour l'instant",
+  "account.passkeysNoIp": "les clés d'accès demandent un nom de domaine, comme localhost, pas une adresse IP",
+  "account.passkeysList": "vos clés d'accès",
+  "account.passkeyName": "nom de {name}",
+  "account.passkeyNewName": "nom de la nouvelle clé d'accès",
+  "account.passkeyAdd": "ajouter une clé d'accès",
+  "account.passkeyRename": "renommer",
+  "account.passkeyRemove": "supprimer {name}",
+  "account.passkeyRemoveConfirm": "supprimer",
+  "account.passkeyAdded": "ajoutée",
+  "account.passkeyUsed": "dernière utilisation",
+  "account.passkeyNeverUsed": "jamais utilisée",
+  "account.passkeyTaken": "cet appareil détient déjà une clé d'accès de ce compte",
+  "account.passkeyRefused": "la clé d'accès a été refusée. réessayez.",
 
   "admin.users": "utilisateurs",
   "admin.you": "(vous)",
@@ -553,4 +573,10 @@ export const fr: Catalogue = {
     "enregistrer les réglages d'un espace ramène à la page d'où vous veniez.",
   "news.0.3.1.fix.spam":
     "les écrans qui annoncent l'envoi d'un mail précisent qu'il peut être dans les indésirables.",
+  "news.0.3.2.feature.passkeys":
+    "connectez-vous avec une clé d'accès, depuis le champ email ou son propre bouton. ajoutez et nommez les vôtres dans votre compte.",
+  "news.0.3.2.feature.invitations":
+    "inviter suggère des personnes de l'instance, et une invitation se rejoint depuis le sélecteur d'espace de travail, sans lien.",
+  "news.0.3.2.feature.callout": "les encadrés ont un nouvel aspect.",
+  "news.0.3.2.fix.toggle": "un bloc repliable cliqué plusieurs fois de suite ne disparaît plus.",
 };

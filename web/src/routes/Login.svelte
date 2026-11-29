@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import Field from "../components/Field.svelte";
   import Solo from "../components/Solo.svelte";
   import { api, ApiError, type Session } from "../lib/api";
   import { describe, Form } from "../lib/form.svelte";
+  import { passkeyLogin, passkeysWork } from "../lib/passkeys";
   import { app, mailFeatures, signIn, type MailFeatures } from "../lib/session.svelte";
   import { t, type Key } from "../lib/i18n";
   import { route } from "../lib/router.svelte";
@@ -22,6 +25,60 @@
   /** Unknown at first, and nothing shows until then. */
   let features = $state<MailFeatures | null>(null);
   mailFeatures().then((read) => (features = read));
+
+  /** The autofill's request, which the passkey button ends: a browser takes one at a time. */
+  let autofill: AbortController | null = null;
+  let gone = false;
+
+  /** Offers passkeys in the autofill of the email field, where the browser can. */
+  async function offerPasskeys() {
+    if (gone) return;
+    // Made before any wait, so the button or leaving the screen can end it from the start.
+    const waiting = (autofill = new AbortController());
+    if (!(await PublicKeyCredential.isConditionalMediationAvailable?.()) || waiting.signal.aborted) return;
+    // Not through `form`: waiting for a pick must leave the password form free.
+    const session = await passkeyLogin(waiting.signal).catch((error) => {
+      form.problem = explainPasskey(error);
+      // A refused pick: the next one needs a new challenge. Each takes a person, so no loop.
+      // Not once the button took over, whose own end offers the autofill again.
+      if (error instanceof ApiError && error.status === 401 && autofill === waiting) offerPasskeys();
+      return null;
+    });
+    if (session) await signIn(session);
+  }
+
+  onMount(() => {
+    if (passkeysWork()) offerPasskeys();
+    return () => {
+      gone = true;
+      autofill?.abort();
+    };
+  });
+
+  /** A challenge served 10 minutes, which a login screen left open can outlive. */
+  const refusal = (fields: Record<string, string>) =>
+    t(fields.challenge ? "login.passkeyExpired" : "login.passkeyRefused");
+
+  function explainPasskey(error: unknown) {
+    if (error instanceof ApiError) return error.status === 401 ? refusal(error.fields) : describe(error);
+    // Cancelled by the person, or ended for the other request: nothing to say.
+    if (error instanceof DOMException && ["NotAllowedError", "AbortError"].includes(error.name)) return null;
+    return t("login.passkeyFailed");
+  }
+
+  /** The browser's own dialog, then the autofill again if no login came of it. */
+  async function withPasskey() {
+    autofill?.abort();
+    let session: Session | null = null;
+    await form.run(async () => (session = await passkeyLogin()), explainPasskey);
+    // A refused ceremony names a field of the passkey's, not of this form.
+    if (Object.keys(form.fields).length > 0) {
+      form.problem = refusal(form.fields);
+      form.fields = {};
+    }
+    if (session) await signIn(session);
+    else offerPasskeys();
+  }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -122,7 +179,7 @@
         label={t("form.email")}
         type="email"
         bind:value={email}
-        autocomplete="email"
+        autocomplete="email webauthn"
         required
         problem={form.field("email")}
       />
@@ -137,6 +194,11 @@
       {#if form.problem}<p class="problem" role="alert">{form.problem}</p>{/if}
       <button class="button" disabled={form.busy}>{t("login.submit")}</button>
     </form>
+    {#if passkeysWork()}
+      <button class="button secondary" type="button" disabled={form.busy} onclick={withPasskey}>
+        {t("login.passkey")}
+      </button>
+    {/if}
     {#if oidcProblem}
       <p class="problem" role="alert">
         {t(["taken", "closed"].includes(oidcProblem) ? (`login.oidc.${oidcProblem}` as Key) : "login.oidc.failed")}

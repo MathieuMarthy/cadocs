@@ -6,6 +6,7 @@ mod groups;
 mod jobs;
 mod mentions;
 mod pages;
+mod passkeys;
 mod revisions;
 mod search;
 mod shares;

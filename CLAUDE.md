@@ -37,6 +37,7 @@ Ending a session:
 
 Other rules:
 - **Tests first.** Write the failing test, watch it fail, implement, watch it pass.
+- **Release notes.** A step that adds a feature or fixes something people see adds its entries to the "what's new" dialog, `news.<version>.feature.<name>` or `news.<version>.fix.<name>` in `web/src/lib/i18n/en.ts` and `fr.ts` ([web notes](docs/notes/web.md)). The version is the next release: the one the entries already use past the last tag, else the last tag with its last number raised (`v0.3.1` gives `0.3.2`).
 - **Commit only when asked.** Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, with an optional crate as scope, as in `feat(collab): add room unloading`.
 - **Stay lean on tokens.** Redirect long command output to a file and read its tail. Do not repeat content already shown.
 - **Review cost.** The reviewer stays on the strongest model, and reads less. Write the production diff to a scratch file, with new files but no tests or docs (`git add -N .`, then `git diff -- 'crates/*/src/*' 'crates/*/migrations/*' 'web/src/*'`), and give it that path. Paste the passages of the spec that apply into its prompt, never the session's reasoning. Ask it to read by line ranges, in at most 8 tool calls, and to open a test only when in doubt. It does not judge test coverage then, so check that yourself. After a fix, continue the same reviewer with `SendMessage` instead of starting a new one.

@@ -28,7 +28,7 @@ export class Form {
   }
 
   /** Runs `action`. It returns whether it worked, and `explain` can word a refusal. */
-  async run(action: () => Promise<unknown>, explain = describe) {
+  async run(action: () => Promise<unknown>, explain: (error: unknown) => string | null = describe) {
     if (this.busy) return false;
     this.busy = true;
     this.problem = null;

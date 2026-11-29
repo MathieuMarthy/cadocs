@@ -64,14 +64,19 @@ export class TestServer {
   /** Page ids by the names the tests use. */
   private readonly pages = new Map<string, Promise<string>>();
 
-  private constructor(port: number, env: Record<string, string>) {
+  /** The host the browser and `CADOCS_PUBLIC_URL` use; the server still binds to `127.0.0.1`. */
+  readonly host: string;
+
+  private constructor(port: number, env: Record<string, string>, host: string) {
     this.port = port;
     this.env = env;
+    this.host = host;
     this.dataDir = mkdtempSync(join(tmpdir(), "cadocs-e2e-"));
   }
 
-  static async start(env: Record<string, string> = {}) {
-    const server = new TestServer(await freePort(), env);
+  /** `host` is `localhost` for passkeys, since WebAuthn refuses an IP address as relying party. */
+  static async start(env: Record<string, string> = {}, host = "127.0.0.1") {
+    const server = new TestServer(await freePort(), env, host);
     try {
       await server.run();
     } catch (error) {
@@ -82,11 +87,11 @@ export class TestServer {
   }
 
   get url() {
-    return `http://127.0.0.1:${this.port}`;
+    return `http://${this.host}:${this.port}`;
   }
 
   get wsUrl() {
-    return `ws://127.0.0.1:${this.port}/ws/pages`;
+    return `ws://${this.host}:${this.port}/ws/pages`;
   }
 
   get database() {

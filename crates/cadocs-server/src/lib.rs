@@ -16,6 +16,7 @@ pub mod rate_limit;
 pub mod security;
 pub mod session;
 pub mod totp;
+pub mod webauthn;
 mod ws;
 
 use std::future::{Future, IntoFuture};
@@ -38,7 +39,8 @@ use cadocs_jobs::{
 use cadocs_mail::Outbox;
 use cadocs_store::{
     AccountStore, AttachmentStore, CommentStore, DocStore, GroupStore, JobStore, PageStore,
-    RevisionStore, SearchStore, ShareStore, SpaceStore, TemplateStore, WorkspaceStore,
+    PasskeyStore, RevisionStore, SearchStore, ShareStore, SpaceStore, TemplateStore,
+    WorkspaceStore,
 };
 use rust_embed::RustEmbed;
 use tokio::net::{TcpListener, TcpStream};
@@ -274,7 +276,8 @@ where
         + RevisionStore
         + CommentStore
         + ShareStore
-        + TemplateStore,
+        + TemplateStore
+        + PasskeyStore,
     A: Authorizer,
     E: RustEmbed + 'static,
 {
@@ -326,7 +329,8 @@ pub async fn serve<
         + RevisionStore
         + CommentStore
         + ShareStore
-        + TemplateStore,
+        + TemplateStore
+        + PasskeyStore,
     A: Authorizer,
     E: RustEmbed + 'static,
 >(
