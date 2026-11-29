@@ -40,6 +40,24 @@ CREATE TABLE user_identities (               -- OIDC, V1
 );
 CREATE INDEX user_identities_user ON user_identities(user_id);
 
+CREATE TABLE passkeys (                      -- WebAuthn, V1.2 (ADR 0032)
+    id           BLOB PRIMARY KEY,           -- the credential id
+    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    public_key   BLOB NOT NULL,              -- DER SubjectPublicKeyInfo
+    algorithm    INTEGER NOT NULL,           -- COSE: -7 (ES256) or -257 (RS256)
+    sign_count   INTEGER NOT NULL,
+    created_at   BIGINT NOT NULL,
+    last_used_at BIGINT
+);
+CREATE INDEX passkeys_user ON passkeys(user_id);
+
+CREATE TABLE passkey_challenges (            -- challenges that served, until they expire
+    challenge  BLOB PRIMARY KEY,
+    expires_at BIGINT NOT NULL
+);
+CREATE INDEX passkey_challenges_expiry ON passkey_challenges(expires_at);
+
 CREATE TABLE sessions (
     token_hash TEXT PRIMARY KEY,             -- SHA-256 of the cookie value
     user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -90,6 +108,8 @@ CREATE TABLE user_recovery_codes (           -- single use, in place of a code f
 A new code replaces the one of the same purpose and address, and deletes every expired code. The hash binds the code to its purpose and its address, with a key the server draws at each start: 6 digits are a million guesses, which a copy of the database would otherwise give away. A registration sets `email_verified_at` with the account, and so does the first `login` or `email` code an account uses. An `email` code proves the account's own address before the second factor depends on it, or a new address before the account moves to it: only the account that asked can use it, and the address it moves to is verified. An address changed with no relay is not, and the second factor goes off with it.
 
 The app's secret cannot be hashed, since the server computes each code from it: a copy of the database gives it away, so a backup needs the care of the server itself. A login stores the step of the code it used, in the transaction that opens the session, and refuses any step at or before it. Recovery codes are not keyed by `code_key`, which a restart would change: their 80 bits make a plain hash enough. Turning the app off deletes its row and the codes; turning it on again starts from a new secret.
+
+A challenge for a passkey is never stored when handed out: its MAC, keyed by `code_key`, proves it. The transaction that stores a passkey or opens a session with one writes the challenge to `passkey_challenges`, which refuses it a second time, and deletes those expired. A login stores the counter in the same transaction, only if it grew past the stored one or both are 0. A password reset deletes the account's passkeys, as it deletes its identities.
 
 `sessions.last_seen_at` is written at most once every 5 minutes, so that reads do not turn into writes. Each such write also extends `expires_at`.
 

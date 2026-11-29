@@ -167,6 +167,15 @@ impl PublicUrl {
             .map_or(self.origin.as_str(), |(_, host)| host)
     }
 
+    /// The host without its port: the relying party of passkeys (ADR 0032).
+    pub fn hostname(&self) -> &str {
+        let host = self.host();
+        match host.rfind(':') {
+            Some(colon) if !host[colon..].contains(']') => &host[..colon],
+            _ => host,
+        }
+    }
+
     /// Whether cookies must carry the `Secure` flag.
     pub fn secure(&self) -> bool {
         self.secure
@@ -759,6 +768,18 @@ mod tests {
             let parsed = PublicUrl::parse(url).unwrap();
             assert_eq!(parsed.origin(), origin, "{url}");
             assert_eq!(parsed.secure(), secure, "{url}");
+        }
+    }
+
+    #[test]
+    fn the_hostname_drops_the_port() {
+        for (url, hostname) in [
+            ("https://wiki.example.org", "wiki.example.org"),
+            ("http://localhost:5173", "localhost"),
+            ("http://[::1]:3000", "[::1]"),
+            ("http://[::1]", "[::1]"),
+        ] {
+            assert_eq!(PublicUrl::parse(url).unwrap().hostname(), hostname, "{url}");
         }
     }
 

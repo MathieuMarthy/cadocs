@@ -26,14 +26,15 @@ use cadocs_store::{
     CommentChange, CommentStore, Credentials, DateCursor, DocEdit, DocStore, FirstUser, Grant,
     Group, GroupStore, IdentityUser, IndexTarget, Indexed, Invitation, InvitationPreview,
     InvitedUser, Invitee, MailDigest, Member, Membership, MovedPage, NewAttachment, NewComment,
-    NewEmailCode, NewGrant, NewGroup, NewInvitation, NewPage, NewPasswordReset, NewRevision,
-    NewSession, NewShare, NewSpace, NewTemplate, NewUser, NewWorkspace, PageCopy, PageCrumb,
-    PageIndex, PageMove, PageRecord, PageSite, PageStore, PendingInvitation, Revision,
-    RevisionStore, RevisionSummary, SearchHit, SearchStore, SessionStanding, Share, ShareStore,
-    SharedPage, SharedView, Snapshot, Space, SpaceChanges, SpaceStore, SqliteStore, StoreError,
-    StoredDoc, StoredUpdate, SubtreePage, Template, TemplateStore, TemplateToUse, Thread,
-    TotpProof, UpdateBasis, UploadTarget, UserChanges, UserRecord, Workspace, WorkspaceChanges,
-    WorkspaceReach, WorkspaceStore, now_ms,
+    NewEmailCode, NewGrant, NewGroup, NewInvitation, NewPage, NewPasskey, NewPasswordReset,
+    NewRevision, NewSession, NewShare, NewSpace, NewTemplate, NewUser, NewWorkspace, PageCopy,
+    PageCrumb, PageIndex, PageMove, PageRecord, PageSite, PageStore, Passkey, PasskeyKey,
+    PasskeyStore, PendingInvitation, Revision, RevisionStore, RevisionSummary, SearchHit,
+    SearchStore, SessionStanding, Share, ShareStore, SharedPage, SharedView, Snapshot, Space,
+    SpaceChanges, SpaceStore, SqliteStore, StoreError, StoredDoc, StoredUpdate, SubtreePage,
+    Template, TemplateStore, TemplateToUse, Thread, TotpProof, UpdateBasis, UploadTarget,
+    UsedChallenge, UserChanges, UserRecord, Workspace, WorkspaceChanges, WorkspaceReach,
+    WorkspaceStore, now_ms,
 };
 use futures_util::{SinkExt, StreamExt};
 use rust_embed::Embed;
@@ -501,6 +502,45 @@ impl ShareStore for FlakyStore {
     ) -> Result<Option<Attachment>, StoreError> {
         self.inner
             .shared_attachment(token, attachment_id, now)
+            .await
+    }
+}
+
+impl PasskeyStore for FlakyStore {
+    async fn add_passkey(
+        &self,
+        passkey: &NewPasskey,
+        basis: &UpdateBasis<'_>,
+        challenge: &UsedChallenge<'_>,
+    ) -> Result<(), StoreError> {
+        self.inner.add_passkey(passkey, basis, challenge).await
+    }
+
+    async fn passkeys(&self, user_id: &str) -> Result<Vec<Passkey>, StoreError> {
+        self.inner.passkeys(user_id).await
+    }
+
+    async fn rename_passkey(&self, user_id: &str, id: &[u8], name: &str) -> Result<(), StoreError> {
+        self.inner.rename_passkey(user_id, id, name).await
+    }
+
+    async fn delete_passkey(&self, user_id: &str, id: &[u8]) -> Result<(), StoreError> {
+        self.inner.delete_passkey(user_id, id).await
+    }
+
+    async fn passkey_key(&self, id: &[u8]) -> Result<Option<PasskeyKey>, StoreError> {
+        self.inner.passkey_key(id).await
+    }
+
+    async fn create_session_with_passkey(
+        &self,
+        session: &NewSession,
+        id: &[u8],
+        sign_count: i64,
+        challenge: &UsedChallenge<'_>,
+    ) -> Result<bool, StoreError> {
+        self.inner
+            .create_session_with_passkey(session, id, sign_count, challenge)
             .await
     }
 }

@@ -12,6 +12,7 @@ pub mod invitations;
 mod markdown;
 mod oidc;
 mod pages;
+mod passkeys;
 mod revisions;
 mod search;
 mod shares;
@@ -36,8 +37,8 @@ use axum::routing::any;
 use axum::{Json, Router};
 use cadocs_collab::{Authorizer, CollabError};
 use cadocs_store::{
-    AccountStore, AttachmentStore, CommentStore, DocStore, GroupStore, PageStore, RevisionStore,
-    SearchStore, ShareStore, SpaceStore, StoreError, TemplateStore, WorkspaceStore,
+    AccountStore, AttachmentStore, CommentStore, DocStore, GroupStore, PageStore, PasskeyStore,
+    RevisionStore, SearchStore, ShareStore, SpaceStore, StoreError, TemplateStore, WorkspaceStore,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -213,6 +214,9 @@ impl From<StoreError> for ApiError {
             StoreError::IdentityTaken => {
                 conflict.with_message("This provider or this identity is tied to an account")
             }
+            StoreError::PasskeyTaken => conflict
+                .with_message("This passkey is registered already")
+                .with_field("id", "taken"),
             StoreError::LastLogin => conflict.with_message("This is the only way into the account"),
             StoreError::GroupNameTaken => conflict
                 .with_message("Another group of this workspace has this name")
@@ -250,7 +254,8 @@ impl From<StoreError> for ApiError {
             | StoreError::PageNotFound
             | StoreError::AttachmentNotFound
             | StoreError::RevisionNotFound
-            | StoreError::CommentNotFound => ApiError::new(ErrorCode::NotFound),
+            | StoreError::CommentNotFound
+            | StoreError::PasskeyNotFound => ApiError::new(ErrorCode::NotFound),
             StoreError::ShareNotFound | StoreError::TemplateNotFound => {
                 ApiError::new(ErrorCode::NotFound)
             }
@@ -427,7 +432,8 @@ where
         + RevisionStore
         + CommentStore
         + ShareStore
-        + TemplateStore,
+        + TemplateStore
+        + PasskeyStore,
     A: Authorizer,
 {
     // A nested fallback only sees paths below the root of the nest. `router` in `lib.rs` also
@@ -436,6 +442,7 @@ where
         .route("/", any(not_found))
         .merge(auth::routes(state))
         .merge(oidc::routes(state))
+        .merge(passkeys::routes(state))
         .merge(admin::routes(state))
         .merge(workspaces::routes(state))
         .merge(invitations::routes(state))

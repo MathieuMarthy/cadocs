@@ -153,7 +153,7 @@ async fn use_code(
 
 /// Whether the session behind a change is still there, and the password it was checked against
 /// still the account's: hashing takes a while.
-async fn check_basis(
+pub(super) async fn check_basis(
     tx: &mut SqliteConnection,
     user_id: &str,
     basis: &UpdateBasis<'_>,
@@ -687,11 +687,17 @@ impl AccountStore for SqliteStore {
             .execute(&mut *tx)
             .await?;
         revoke_access(&mut tx, &user_id).await?;
-        // A reset proves who holds the account: a provider tied by someone else goes with it.
-        sqlx::query("DELETE FROM user_identities WHERE user_id = ?1")
-            .bind(&user_id)
-            .execute(&mut *tx)
-            .await?;
+        // A reset proves who holds the account: a provider or a passkey tied by someone else goes
+        // with it (ADR 0032).
+        for statement in [
+            "DELETE FROM user_identities WHERE user_id = ?1",
+            "DELETE FROM passkeys WHERE user_id = ?1",
+        ] {
+            sqlx::query(statement)
+                .bind(&user_id)
+                .execute(&mut *tx)
+                .await?;
+        }
         tx.commit().await?;
         Ok(true)
     }

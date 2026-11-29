@@ -6,6 +6,7 @@ mod comments;
 mod groups;
 mod jobs;
 mod pages;
+mod passkeys;
 mod revisions;
 mod search;
 mod shares;
@@ -34,6 +35,7 @@ pub use pages::{
     CopiedPage, DateCursor, MAX_PAGE_DEPTH, MAX_TITLE_CHARS, MovedPage, NewPage, PageCopy,
     PageCrumb, PageMove, PageRecord, PageStore, Placement, SubtreePage,
 };
+pub use passkeys::{NewPasskey, Passkey, PasskeyKey, PasskeyStore, UsedChallenge};
 pub use revisions::{
     CREATE_REVISION, NewRevision, Revision, RevisionAuthor, RevisionStore, RevisionSummary,
     RevisionTiming, THIN_REVISIONS,
@@ -105,6 +107,10 @@ pub enum StoreError {
     LastLogin,
     #[error("this account is disabled")]
     UserDisabled,
+    #[error("this passkey is stored already")]
+    PasskeyTaken,
+    #[error("no such passkey")]
+    PasskeyNotFound,
     #[error("no such workspace")]
     WorkspaceNotFound,
     #[error("no such member")]
