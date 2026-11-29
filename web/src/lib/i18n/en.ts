@@ -542,4 +542,10 @@ export const en = {
   "news.0.3.1.fix.admin": "the admin screen keeps the workspace you were in.",
   "news.0.3.1.fix.space": "saving a space's settings goes back to the page you came from.",
   "news.0.3.1.fix.spam": "screens that say a mail was sent add that it may be in the spam folder.",
+  "news.0.3.2.feature.passkeys":
+    "log in with a passkey, from the email field or its own button. add and name yours in your account.",
+  "news.0.3.2.feature.invitations":
+    "inviting suggests people of the instance, and an invitation can be joined from the workspace selector, with no link.",
+  "news.0.3.2.feature.callout": "callouts have a new look.",
+  "news.0.3.2.fix.toggle": "a toggle clicked several times in a row no longer disappears.",
 } satisfies Record<string, string | { one?: string; other: string }>;
