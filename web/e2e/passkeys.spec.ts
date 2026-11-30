@@ -116,7 +116,7 @@ function asPasskeyManager() {
     async function (options?: CredentialRequestOptions) {
       const got = (await real.call(credentials, options)) as PublicKeyCredential | null;
       if (!got) return got;
-      const answer = got.response as AuthenticatorAttestationResponse & AuthenticatorAssertionResponse;
+      const answer = got.response as AuthenticatorAttestationResponse | AuthenticatorAssertionResponse;
       const response =
         "attestationObject" in answer
           ? {
