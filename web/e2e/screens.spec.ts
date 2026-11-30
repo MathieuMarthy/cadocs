@@ -187,7 +187,7 @@ test("the account has a profile form without password, and a password form", asy
   server,
 }) => {
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/profile`);
   const profile = page.getByRole("form", { name: "profile" });
   const login = page.getByRole("form", { name: "email and password" });
   await expect(profile.getByLabel("current password")).toHaveCount(0);
@@ -196,6 +196,7 @@ test("the account has a profile form without password, and a password form", asy
   await expect(profile.getByRole("status")).toContainText("saved");
   await expect(page.getByRole("complementary")).toContainText("Ada Lovelace");
 
+  await page.goto(`${server.url}/account/security`);
   // A current password alone changes nothing, and says so.
   await login.getByLabel("current password").fill(PASSWORD);
   await login.getByRole("button", { name: "save" }).click();
@@ -213,6 +214,7 @@ test("the account has a profile form without password, and a password form", asy
   await expect(login.getByLabel("current password")).toHaveValue("");
 
   // Deleting the account is a final action, in danger.
+  await page.goto(`${server.url}/account/delete`);
   const remove = page.getByRole("button", { name: "delete account" });
   await expect(remove).toHaveClass(/danger/);
   await remove.click();

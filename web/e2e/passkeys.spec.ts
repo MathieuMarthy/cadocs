@@ -41,7 +41,7 @@ test("a passkey added in the account logs in from the autofill and the button, t
 }) => {
   await authenticator(page);
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const keys = page.getByRole("region", { name: "passkeys" });
   await expect(keys).toContainText("no passkey yet");
 
@@ -62,7 +62,7 @@ test("a passkey added in the account logs in from the autofill and the button, t
   // A virtual authenticator answers the autofill's request at once, as a person picking the passkey.
   await logOut(page);
   await expect(page).toHaveURL(`${server.url}/w/tests`);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   await expect(list).toContainText("last used");
 
   // With no autofill, the button asks the browser's own dialog.
@@ -84,7 +84,7 @@ test("a passkey added in the account logs in from the autofill and the button, t
   await page.getByRole("button", { name: "use a passkey" }).click();
   await expect(page).toHaveURL(`${server.url}/w/tests`);
 
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   await list.getByRole("button", { name: "remove work laptop" }).click();
   await list.getByRole("button", { name: "remove" }).click();
   await expect(keys).toContainText("no passkey yet");
@@ -100,7 +100,7 @@ test("a passkey added in the account logs in from the autofill and the button, t
 test("a list of passkeys that did not load says so, not that there are none", async ({ page, server }) => {
   await asOwner(page, server);
   await page.route("**/api/v1/me/passkeys", (route) => route.fulfill({ status: 500, body: "" }));
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const keys = page.getByRole("region", { name: "passkeys" });
   await expect(keys.getByRole("alert")).toBeVisible();
   await expect(keys).not.toContainText("no passkey yet");
@@ -145,7 +145,7 @@ test("a passkey manager that answers with its own objects registers and logs in"
   await authenticator(page);
   await page.addInitScript(asPasskeyManager);
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const keys = page.getByRole("region", { name: "passkeys" });
   await keys.getByLabel("name of the new passkey").fill("vault");
   await keys.getByLabel("current password").fill(PASSWORD);
@@ -166,7 +166,7 @@ base("an instance reached by an IP address offers no passkey, and the account sa
   await expect(page.getByRole("button", { name: "use a passkey" })).toHaveCount(0);
 
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const keys = page.getByRole("region", { name: "passkeys" });
   await expect(keys).toContainText("passkeys need a domain name, such as localhost, not an IP address");
   await expect(keys.getByRole("button", { name: "add a passkey" })).toHaveCount(0);

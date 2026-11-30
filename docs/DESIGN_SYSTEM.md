@@ -108,6 +108,7 @@ One set: **Lucide** 0.460.0 (ISC license, compatible with AGPL-3.0), redrawn wit
 - Sidebar on the left (`sidebar-width`, `panel` background, `line` rule on its right). Main column on the right: top bar (`topbar-height`, bottom rule), then the editing area centered on `measure`.
 - The sidebar stays on screen (`position: sticky`, the window's height): its tree scrolls on its own and its footer stays visible.
 - Under about 840px, the sidebar becomes a drawer: closed by default, opened by the `menu` button of the top bar, over the content, with an `ink` rule on its right and `shadow-offset`. The content comes first on screen.
+- A screen in sections, as the account's settings (step 79): the list of sections in `ui` mono rows on the left of the main column (`.rows` and `.row`, the shown one inverted), its top on the title's, sticky as the sidebar; the title and the shown section centered on `measure` beside it. Under about 840px, the list wraps into one or two lines above them, over a `line` rule. The section's H2 follows the title with no top margin, and its parts take `heading-3` in mono with a `line` rule between two.
 - Spacing only uses the `space-*` tokens, except for the few fixed offsets given in this document. Sidebar rows use `row-height`, controls `control-height`.
 
 | Token | Value | Use |

@@ -1,9 +1,9 @@
 /** `web/public/theme.js` applies the choice before the first paint, and this changes it. */
 
 const KEY = "cadocs-theme";
-const ORDER = ["auto", "light", "dark"] as const;
+export const ORDER = ["auto", "light", "dark"] as const;
 
-type Theme = (typeof ORDER)[number];
+export type Theme = (typeof ORDER)[number];
 
 function stored(): Theme {
   const value = document.documentElement.dataset.theme;
@@ -13,7 +13,10 @@ function stored(): Theme {
 export const theme = $state({ current: stored() });
 
 export function nextTheme() {
-  const next = ORDER[(ORDER.indexOf(theme.current) + 1) % ORDER.length]!;
+  setTheme(ORDER[(ORDER.indexOf(theme.current) + 1) % ORDER.length]!);
+}
+
+export function setTheme(next: Theme) {
   theme.current = next;
   if (next === "auto") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;

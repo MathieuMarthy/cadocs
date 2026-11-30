@@ -272,26 +272,27 @@ test("the account page changes the name and checks the current password", async 
   server,
 }) => {
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/profile`);
   const profile = page.getByRole("form", { name: "profile" });
   await profile.getByLabel("name", { exact: true }).fill("Ada Lovelace");
   await profile.getByRole("button", { name: "save" }).click();
   await expect(profile.getByRole("status")).toContainText("saved");
   await expect(page.getByRole("complementary")).toContainText("Ada Lovelace");
 
+  await page.goto(`${server.url}/account/security`);
   const login = page.getByRole("form", { name: "email and password" });
   await login.getByLabel("new password").fill("a brand new password");
   await login.getByLabel("current password").fill("wrong password");
   await login.getByRole("button", { name: "save" }).click();
   await expect(login.getByRole("alert")).toBeVisible();
-  await page.reload();
+  await page.goto(`${server.url}/account/profile`);
   await expect(page.getByLabel("name", { exact: true })).toHaveValue("Ada Lovelace");
 });
 
 test("an account deletes itself, after a confirmation with its password", async ({ page, server, browser }) => {
   const grace = await server.addMember("grace@example.org");
   const other = await memberPage(browser, server, grace);
-  await other.goto(`${server.url}/account`);
+  await other.goto(`${server.url}/account/delete`);
   const removal = other.getByRole("region", { name: "delete account" });
   const deleteWith = async (password: string) => {
     await removal.getByLabel("current password").fill(password);
@@ -300,7 +301,7 @@ test("an account deletes itself, after a confirmation with its password", async 
   };
   await deleteWith("wrong password");
   await expect(removal.getByRole("alert")).toHaveText("wrong");
-  await expect(other).toHaveURL(`${server.url}/account`);
+  await expect(other).toHaveURL(`${server.url}/account/delete`);
   await deleteWith(PASSWORD);
   await expect(other).toHaveURL(`${server.url}/login`);
 
@@ -481,7 +482,7 @@ test("the admin and account screens keep the workspace the sidebar showed", asyn
   await expect(workspace).toHaveAttribute("href", `/w/${second.slug}/settings`);
   await page.getByRole("button", { name: "Ada", exact: true }).click();
   await page.getByRole("menuitem", { name: "account" }).click();
-  await expect(page).toHaveURL(`${server.url}/account`);
+  await expect(page).toHaveURL(`${server.url}/account/profile`);
   await expect(workspace).toHaveAttribute("href", `/w/${second.slug}/settings`);
 });
 
@@ -515,9 +516,16 @@ test("the user menu leads to the account, changes the theme and logs out", async
   expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
 
   const user = sidebar.getByRole("button", { name: "Ada", exact: true });
+  // Hovered, the name stays readable on the inverted row.
+  await user.hover();
+  const [ink, fill] = await user.evaluate((button) => {
+    const style = getComputedStyle(button);
+    return [style.color, style.backgroundColor];
+  });
+  expect(ink).not.toBe(fill);
   await user.click();
   await page.getByRole("menuitem", { name: "account" }).click();
-  await expect(page).toHaveURL(`${server.url}/account`);
+  await expect(page).toHaveURL(`${server.url}/account/profile`);
 
   await user.click();
   await page.getByRole("menuitem", { name: "theme: auto" }).click();
@@ -530,6 +538,69 @@ test("the user menu leads to the account, changes the theme and logs out", async
 
   await logOut(page);
   await expect(page).toHaveURL(`${server.url}/login`);
+});
+
+test("the account's sections each have an address, listed beside them or above on a phone", async ({
+  page,
+  server,
+}) => {
+  await asOwner(page, server);
+  await page.goto(`${server.url}/w/tests`);
+  await page.getByRole("button", { name: "Ada", exact: true }).click();
+  await page.getByRole("menuitem", { name: "account" }).click();
+  await expect(page).toHaveURL(`${server.url}/account/profile`);
+
+  const main = page.getByRole("main");
+  const list = main.getByRole("navigation", { name: "account sections" });
+  const sections = [
+    ["profile", "profile"],
+    ["security", "login and security"],
+    ["preferences", "preferences"],
+    ["notifications", "notifications"],
+    ["delete", "delete account"],
+  ];
+  const heading = (name: string) => main.getByRole("heading", { name, level: 2, exact: true });
+  for (const [path, name] of sections) {
+    await list.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(`${server.url}/account/${path}`);
+    await expect(list.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(heading(name)).toBeVisible();
+  }
+  const [beside, shown] = [await list.boundingBox(), await heading("delete account").boundingBox()];
+  expect(beside!.x + beside!.width).toBeLessThanOrEqual(shown!.x);
+
+  await page.setViewportSize({ width: 360, height: 700 });
+  for (const [path, name] of sections) {
+    await page.goto(`${server.url}/account/${path}`);
+    await expect(heading(name)).toBeVisible();
+  }
+  const [above, below] = [await list.boundingBox(), await heading("delete account").boundingBox()];
+  expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y);
+
+  await page.goto(`${server.url}/account/preferences`);
+  await main.getByLabel("theme").selectOption("dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+  // Until the server says whether it sends mail, the notifications say nothing either way.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/auth/setup", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${server.url}/account/notifications`);
+  await expect(heading("notifications")).toBeVisible();
+  const noMail = main.getByText("this instance sends no mail");
+  await expect(noMail).toHaveCount(0);
+  answer();
+  await expect(noMail).toBeVisible();
+  await page.unroute("**/api/v1/auth/setup");
+
+  // A provider sends the person back to `/account?oidc=`, whose answer shows with the providers.
+  await page.goto(`${server.url}/account?oidc=linked`);
+  await expect(page).toHaveURL(`${server.url}/account/security?oidc=linked`);
+  await page.goto(`${server.url}/account/nothing`);
+  await expect(page.getByRole("heading", { name: "not found" })).toBeVisible();
 });
 
 test("the breadcrumb names the workspace once, and none outside it", async ({ page, server }) => {
