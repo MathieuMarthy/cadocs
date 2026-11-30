@@ -1,5 +1,5 @@
-# Tests on every pull request. On every push to main, the end-to-end campaign and the image, and the
-# tests again only for a tree no pull request tested (ADR 0031).
+# Tests, the end-to-end campaign and the image on every pull request. On a push to main, all of it
+# again only for a tree no pull request tested (ADR 0031, ADR 0033).
 name: CI
 
 on:
@@ -137,10 +137,9 @@ jobs:
 
   e2e:
     name: End-to-end
-    # The long campaign: after a merge to main, or by hand, once rust and web passed or were skipped.
-    # Only the direct needs: failure() would also count a failed tested job.
-    if: ${{ github.event_name != 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure') }}
-    needs: [rust, web]
+    # Beside rust and web rather than after them, so a pull request waits for the longest job only.
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -177,8 +176,8 @@ jobs:
   image:
     name: Docker image
     # The image as releases build it, then served, backed up and restored.
-    if: ${{ github.event_name != 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure') }}
-    needs: [rust, web]
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

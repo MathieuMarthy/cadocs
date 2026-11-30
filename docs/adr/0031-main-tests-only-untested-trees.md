@@ -1,6 +1,6 @@
 # ADR 0031: main runs the tests again only on a tree no pull request tested
 
-Status: accepted.
+Status: accepted. Amended by ADR 0033: `e2e` and `image` run on pull requests and share this gate.
 
 ## Context
 
