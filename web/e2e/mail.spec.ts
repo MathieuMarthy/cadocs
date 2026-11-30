@@ -100,8 +100,8 @@ test("without a relay, login offers no link and the screens do not exist", async
   await expect(page.getByRole("button", { name: "send code" })).toHaveCount(0);
 
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
-  await expect(page.getByRole("heading", { name: "delete account" })).toBeVisible();
+  await page.goto(`${server.url}/account/security`);
+  await expect(page.getByRole("heading", { name: "email and password" })).toBeVisible();
   await expect(page.getByRole("region", { name: "second factor" })).toHaveCount(0);
 });
 
@@ -182,7 +182,7 @@ withMail("a second factor turned on in the account makes a login ask for a maile
   relay,
 }) => {
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const factor = page.getByRole("region", { name: "second factor" });
   await factor.getByRole("button", { name: "turn on" }).click();
   await expect(factor.getByRole("status")).toContainText("a code is on its way");
@@ -214,7 +214,7 @@ withMail("a second factor turned on in the account makes a login ask for a maile
   await page.getByRole("button", { name: "log in" }).click();
   await expect(page).toHaveURL(`${server.url}/w/tests`);
 
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   await factor.getByLabel("current password").fill(PASSWORD);
   await factor.getByRole("button", { name: "turn off" }).click();
   await expect(factor).toContainText("off: after your password");
@@ -257,7 +257,7 @@ withMail("a new email changes only once the code mailed to it is typed", async (
   relay,
 }) => {
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const login = page.getByRole("form", { name: "email and password" });
   await login.getByLabel("email").fill("ada@example.net");
   await login.getByLabel("current password").fill(PASSWORD);

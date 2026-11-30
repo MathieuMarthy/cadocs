@@ -395,6 +395,12 @@ export const fr: Catalogue = {
   "trash.restore": "restaurer",
   "trash.purge": "supprimer définitivement",
 
+  "account.sections": "sections du compte",
+  "account.security": "connexion et sécurité",
+  "account.preferences": "préférences",
+  "account.theme": "thème",
+  "account.notificationsAll": "notifications",
+  "account.notificationsNoMail": "cette instance n'envoie pas d'e-mails : les notifications restent dans l'application",
   "account.profile": "profil",
   "account.language": "langue",
   "account.languageAuto": "celle du navigateur",
@@ -578,5 +584,8 @@ export const fr: Catalogue = {
   "news.0.3.2.feature.invitations":
     "inviter suggère des personnes de l'instance, et une invitation se rejoint depuis le sélecteur d'espace de travail, sans lien.",
   "news.0.3.2.feature.callout": "les encadrés ont un nouvel aspect.",
+  "news.0.3.2.feature.settings":
+    "les réglages de votre compte sont rangés en sections, chacune à sa propre adresse, et le thème fait partie de vos préférences.",
+  "news.0.3.2.fix.userMenu": "votre nom dans la barre latérale reste lisible sous le pointeur.",
   "news.0.3.2.fix.toggle": "un bloc repliable cliqué plusieurs fois de suite ne disparaît plus.",
 };

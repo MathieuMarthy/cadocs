@@ -372,6 +372,12 @@ export const en = {
   "trash.restore": "restore",
   "trash.purge": "delete forever",
 
+  "account.sections": "account sections",
+  "account.security": "login and security",
+  "account.preferences": "preferences",
+  "account.theme": "theme",
+  "account.notificationsAll": "notifications",
+  "account.notificationsNoMail": "this instance sends no mail: notifications stay in the app",
   "account.profile": "profile",
   "account.language": "language",
   "account.languageAuto": "same as the browser",
@@ -547,5 +553,8 @@ export const en = {
   "news.0.3.2.feature.invitations":
     "inviting suggests people of the instance, and an invitation can be joined from the workspace selector, with no link.",
   "news.0.3.2.feature.callout": "callouts have a new look.",
+  "news.0.3.2.feature.settings":
+    "your account's settings come in sections, each at its own address, and the theme is one of your preferences.",
+  "news.0.3.2.fix.userMenu": "your name in the sidebar stays readable under the pointer.",
   "news.0.3.2.fix.toggle": "a toggle clicked several times in a row no longer disappears.",
 } satisfies Record<string, string | { one?: string; other: string }>;

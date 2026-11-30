@@ -363,8 +363,9 @@ h2 {
   cursor: pointer;
 }
 
-.user-button:hover,
-.user-button[aria-expanded="true"] {
+/* Outranks `button.row:hover`, which would set the ink on the ink. */
+button.row.user-button:hover,
+button.row.user-button[aria-expanded="true"] {
   background: var(--selection);
   color: var(--selection-ink);
 }

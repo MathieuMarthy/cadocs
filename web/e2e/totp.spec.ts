@@ -47,7 +47,7 @@ test("an authenticator app set up in the account makes a login ask for its code"
   server,
 }) => {
   await asOwner(page, server);
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   const app = page.getByRole("region", { name: "authenticator app" });
   await expect(app).toContainText("off: after your password");
   await app.getByLabel("current password").fill(PASSWORD);
@@ -84,7 +84,7 @@ test("an authenticator app set up in the account makes a login ask for its code"
   await page.getByRole("button", { name: "log in" }).click();
   await expect(page).toHaveURL(`${server.url}/w/tests`);
 
-  await page.goto(`${server.url}/account`);
+  await page.goto(`${server.url}/account/security`);
   await app.getByLabel("current password").fill(PASSWORD);
   await app.getByRole("button", { name: "turn off" }).click();
   await expect(app).toContainText("off: after your password");

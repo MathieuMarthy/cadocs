@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** The sections of the person's settings, each at `/account/<section>` (step 79). */
+  export const SECTIONS = ["profile", "security", "preferences", "notifications", "delete"] as const;
+  export type Section = (typeof SECTIONS)[number];
+</script>
+
 <script lang="ts">
   import Confirm from "../components/Confirm.svelte";
   import Field from "../components/Field.svelte";
@@ -9,36 +15,63 @@
   import { describe, Form } from "../lib/form.svelte";
   import { addPasskey, onIpAddress, type Passkey, passkeysWork } from "../lib/passkeys";
   import { app, mailFeatures, signOut, updateUser } from "../lib/session.svelte";
-  import { currentLanguage, LANGUAGES, t } from "../lib/i18n";
+  import { currentLanguage, type Key, LANGUAGES, t } from "../lib/i18n";
   import { notify } from "../lib/notice.svelte";
   import { route } from "../lib/router.svelte";
+  import { ORDER, setTheme, theme, type Theme } from "../lib/theme.svelte";
+
+  let { section }: { section: Section } = $props();
+
+  const titles: Record<Section, Key> = {
+    profile: "account.profile",
+    security: "account.security",
+    preferences: "account.preferences",
+    notifications: "account.notificationsAll",
+    delete: "account.delete",
+  };
 
   const user = app.session!.user;
 
   // The profile: what others see, changed without a password.
   let name = $state(user.name);
-  /** `""` follows the browser's. */
-  let language = $state(user.language ?? "");
-  /** Each language in its own words, so a person finds theirs whatever is on screen. */
-  const ownName = (code: string) =>
-    new Intl.DisplayNames(code, { type: "language" }).of(code)!.toLocaleLowerCase(code);
   let profileSaved = $state(false);
   const profile = new Form();
 
   async function saveProfile(event: SubmitEvent) {
     event.preventDefault();
     profileSaved = false;
-    const chosen = language || null;
-    if (name === app.session!.user.name && chosen === (app.session!.user.language ?? null)) {
+    if (name === app.session!.user.name) {
       profileSaved = true;
       return;
     }
-    const shown = currentLanguage();
     profileSaved = await profile.run(async () => {
-      await updateUser(await api<User>("PATCH", "/me", { name, language: chosen }));
+      await updateUser(await api<User>("PATCH", "/me", { name }));
+    });
+  }
+
+  // Preferences: the language is the account's, the theme the browser's.
+  /** `""` follows the browser's. */
+  let language = $state(user.language ?? "");
+  /** Each language in its own words, so a person finds theirs whatever is on screen. */
+  const ownName = (code: string) =>
+    new Intl.DisplayNames(code, { type: "language" }).of(code)!.toLocaleLowerCase(code);
+  let languageSaved = $state(false);
+  const preferences = new Form();
+
+  async function saveLanguage(event: SubmitEvent) {
+    event.preventDefault();
+    languageSaved = false;
+    const chosen = language || null;
+    if (chosen === (app.session!.user.language ?? null)) {
+      languageSaved = true;
+      return;
+    }
+    const shown = currentLanguage();
+    languageSaved = await preferences.run(async () => {
+      await updateUser(await api<User>("PATCH", "/me", { language: chosen }));
     });
     // A new language draws this screen again: only a notice outlives that.
-    if (profileSaved && currentLanguage() !== shown) notify(t("account.saved"));
+    if (languageSaved && currentLanguage() !== shown) notify(t("account.saved"));
   }
 
   // How one logs in: the server asks the current password for either.
@@ -98,7 +131,8 @@
   }
 
   // The second factor by mail (ADR 0026), offered only with a relay.
-  let mail = $state(false);
+  /** `null` until the server says, so neither answer shows before it. */
+  let mail = $state<boolean | null>(null);
   mailFeatures().then((read) => {
     mail = read.mail;
     providers = read.oidc;
@@ -108,7 +142,7 @@
   let providers = $state<string[]>([]);
   let linked = $state<string[]>([]);
   const sso = new Form();
-  const ssoOutcome = new URLSearchParams(route.search).get("oidc");
+  const ssoOutcome = $derived(new URLSearchParams(route.search).get("oidc"));
   /**
    * Whether the account has a password, which linking and deleting ask for: a stolen session must
    * not tie its own provider, nor delete the account. One made by a provider has none.
@@ -350,377 +384,478 @@
   </div>
 {/snippet}
 
-<Shell title={t("shell.account")} crumbWorkspace={false}>
-  <h1>{t("shell.account")}</h1>
-
-  <section aria-labelledby="profile-heading">
-    <h2 id="profile-heading">{t("account.profile")}</h2>
-    <form aria-labelledby="profile-heading" onsubmit={saveProfile}>
-      <Field
-        label={t("form.name")}
-        bind:value={name}
-        autocomplete="name"
-        required
-        problem={profile.field("name")}
-        oninput={() => (profileSaved = false)}
-      />
-      <Select
-        label={t("account.language")}
-        bind:value={language}
-        options={[
-          { value: "", label: t("account.languageAuto") },
-          ...LANGUAGES.map((value) => ({ value, label: ownName(value) })),
-        ]}
-        problem={profile.field("language")}
-        onchange={() => (profileSaved = false)}
-      />
-      {#if profile.problem}<p class="problem" role="alert">{profile.problem}</p>{/if}
-      {#if profileSaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
-      <button class="button" disabled={profile.busy}>{t("account.save")}</button>
-    </form>
-  </section>
-
-  <section aria-labelledby="login-heading">
-    <h2 id="login-heading">{t("account.login")}</h2>
-    <form aria-labelledby="login-heading" onsubmit={saveLogin}>
-      <Field
-        label={t("form.email")}
-        type="email"
-        bind:value={email}
-        autocomplete="email"
-        required
-        problem={login.field("email")}
-        oninput={() => (loginSaved = "")}
-      />
-      <Field
-        label={t("form.newPassword")}
-        type="password"
-        bind:value={password}
-        autocomplete="new-password"
-        problem={login.field("password")}
-        oninput={() => (loginSaved = "")}
-      />
-      <Field
-        label={t("form.currentPassword")}
-        type="password"
-        bind:value={currentPassword}
-        autocomplete="current-password"
-        problem={login.field("current_password")}
-      />
-      <p class="meta">{t("account.needsCurrent")}</p>
-      {#if login.problem}<p class="problem" role="alert">{login.problem}</p>{/if}
-      {#if loginSaved}<p class="notice" role="status">{loginSaved}</p>{/if}
-      <button class="button" disabled={login.busy}>{t("account.save")}</button>
-    </form>
-    {#if pending}
-      <form aria-label={t("account.newEmail")} onsubmit={proveEmail}>
-        <Field
-          label={t("form.code")}
-          bind:value={proofCode}
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          spellcheck="false"
-          required
-          problem={proof.field("code")}
-        />
-        {#if proof.problem}<p class="problem" role="alert">{proof.problem}</p>{/if}
-        {#if proof.field("email")}<p class="problem" role="alert">{t("account.emailTaken")}</p>{/if}
-        <button class="button" disabled={proof.busy}>{t("account.changeEmail")}</button>
-      </form>
-    {/if}
-  </section>
-
-  {#if mail}
-    <section aria-labelledby="factor-heading">
-      <h2 id="factor-heading">{t("account.factor")}</h2>
-      {#if app.session!.user.email_2fa}
-        <p class="meta">{t("account.factorOn", { email: app.session!.user.email })}</p>
-        {#if app.session!.user.totp}<p class="meta">{t("account.factorAfterApp")}</p>{/if}
-        <form aria-labelledby="factor-heading" onsubmit={turnFactorOff}>
-          <Field
-            label={t("form.currentPassword")}
-            type="password"
-            bind:value={factorPassword}
-            autocomplete="current-password"
-            required
-            problem={factor.field("current_password")}
-          />
-          {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
-          <button class="button secondary" disabled={factor.busy}>{t("account.turnOff")}</button>
-        </form>
-      {:else if factorSent}
-        <p class="notice" role="status">
-          {t("login.codeSent", { email: app.session!.user.email })}
-        </p>
-        <form aria-labelledby="factor-heading" onsubmit={turnFactorOn}>
-          <Field
-            label={t("form.code")}
-            bind:value={factorCode}
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            spellcheck="false"
-            required
-            problem={factor.field("code")}
-          />
-          {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
-          <div class="actions">
-            <button class="button" disabled={factor.busy}>{t("account.turnOn")}</button>
-            <button class="button secondary" type="button" disabled={factor.busy} onclick={sendFactorCode}>
-              {t("login.resend")}
-            </button>
-          </div>
-        </form>
-      {:else}
-        <p class="meta">{t("account.factorOff")}</p>
-        {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
-        <div class="actions">
-          <button class="button" type="button" disabled={factor.busy} onclick={sendFactorCode}>
-            {t("account.turnOn")}
-          </button>
-        </div>
-      {/if}
-    </section>
-  {/if}
-
-  {#if mail}
-    <section aria-labelledby="notifications-heading">
-      <h2 id="notifications-heading">{t("account.notifications")}</h2>
-      <p class="meta">
-        {t(app.session!.user.email_notifications ? "account.notificationsOn" : "account.notificationsOff")}
-      </p>
-      {#if notifying.problem}<p class="problem" role="alert">{notifying.problem}</p>{/if}
-      <div class="actions">
-        <button
-          class="button"
-          class:secondary={app.session!.user.email_notifications}
-          type="button"
-          disabled={notifying.busy}
-          onclick={() => chooseNotifications(!app.session!.user.email_notifications)}
-        >
-          {t(app.session!.user.email_notifications ? "account.turnOff" : "account.turnOn")}
-        </button>
-      </div>
-    </section>
-  {/if}
-
-  {#if providers.length > 0 || linked.length > 0}
-    <section aria-labelledby="sso-heading">
-      <h2 id="sso-heading">{t("account.sso")}</h2>
-      {#if ssoOutcome === "linked"}
-        <p class="notice" role="status">{t("account.ssoLinked")}</p>
-      {:else if ssoOutcome === "taken"}
-        <p class="problem" role="alert">{t("account.ssoTaken")}</p>
-      {:else if ssoOutcome}
-        <p class="problem" role="alert">{t("account.ssoFailed")}</p>
-      {/if}
-      {#if sso.problem}<p class="problem" role="alert">{sso.problem}</p>{/if}
-      {#if sso.fields.session}{@render stale(sso)}{/if}
-      {#if hasPassword && providers.some((id) => !linked.includes(id))}
-        <Field
-          label={t("form.currentPassword")}
-          type="password"
-          bind:value={ssoCurrentPassword}
-          autocomplete="current-password"
-          problem={sso.field("current_password")}
-        />
-      {/if}
-      <ul class="providers">
-        {#each new Set([...providers, ...linked]) as provider (provider)}
+<Shell title={t("shell.account")} crumbWorkspace={false} bare>
+  <main class="settings">
+    <nav class="ui" aria-label={t("account.sections")}>
+      <ul class="rows">
+        {#each SECTIONS as name (name)}
           <li>
-            <span>{provider}: {t(linked.includes(provider) ? "account.ssoOn" : "account.ssoOff")}</span>
-            {#if linked.includes(provider)}
-              <button class="button secondary" type="button" disabled={sso.busy} onclick={() => unlink(provider)}>
-                {t("account.ssoUnlink")}
-              </button>
-            {:else if providers.includes(provider)}
-              <button class="button secondary" type="button" disabled={sso.busy} onclick={() => link(provider)}>
-                {t("account.ssoLink")}
-              </button>
-            {/if}
+            <a class="row" href="/account/{name}" aria-current={name === section ? "page" : undefined}>
+              {t(titles[name])}
+            </a>
           </li>
         {/each}
       </ul>
-      {#if user.totp && linked.length > 0}<p class="meta">{t("account.ssoNoFactor")}</p>{/if}
-    </section>
-  {/if}
+    </nav>
 
-  <section aria-labelledby="totp-heading">
-    <h2 id="totp-heading">{t("account.totp")}</h2>
-    {#if recovery.length > 0}
-      <p class="notice" role="status">{t("account.recoveryHint")}</p>
-      <ol class="recovery" aria-label={t("account.recoveryCodes")}>
-        {#each recovery as code (code)}<li>{code}</li>{/each}
-      </ol>
-      <div class="actions">
-        <button
-          class="button secondary"
-          type="button"
-          onclick={() => copy(recovery.join("\n"), t("account.recoveryCopied"), t("account.recoveryCopyFailed"))}
-        >
-          {t("account.recoveryCopy")}
-        </button>
-        <button class="button" type="button" onclick={() => (recovery = [])}>{t("account.recoveryDone")}</button>
-      </div>
-    {:else if app.session!.user.totp}
-      <p class="meta">{t("account.totpOn")}</p>
-      <form aria-labelledby="totp-heading" onsubmit={(event) => event.preventDefault()}>
-        <Field
-          label={t("form.currentPassword")}
-          type="password"
-          bind:value={totpPassword}
-          autocomplete="current-password"
-          required
-          problem={totp.field("current_password")}
-        />
-        {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
-        <div class="actions">
-          <button class="button secondary" type="button" disabled={totp.busy} onclick={() => changeTotp("codes")}>
-            {t("account.recoveryNew")}
-          </button>
-          <button class="button secondary" type="button" disabled={totp.busy} onclick={() => changeTotp("off")}>
-            {t("account.turnOff")}
-          </button>
-        </div>
-      </form>
-    {:else if totpSetup}
-      <p class="meta">{t("account.totpScan")}</p>
-      <div class="qr">
-        {#if qr}
-          <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={t("account.totpQr")}>
-            <path d={qr.path} />
-          </svg>
-        {/if}
-      </div>
-      <p class="meta">{t("account.totpKey")} <code class="secret">{grouped(totpSetup.secret)}</code></p>
-      <form aria-labelledby="totp-heading" onsubmit={confirmTotp}>
-        <Field
-          label={t("account.totpCode")}
-          bind:value={totpCode}
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          spellcheck="false"
-          required
-          problem={totp.field("code")}
-        />
-        {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
-        <div class="actions">
-          <button class="button" disabled={totp.busy}>{t("account.turnOn")}</button>
-          <button class="button secondary" type="button" disabled={totp.busy} onclick={cancelTotp}>
-            {t("common.cancel")}
-          </button>
-        </div>
-      </form>
-    {:else}
-      <p class="meta">{t("account.totpOff")}</p>
-      <form aria-labelledby="totp-heading" onsubmit={startTotp}>
-        <Field
-          label={t("form.currentPassword")}
-          type="password"
-          bind:value={totpPassword}
-          autocomplete="current-password"
-          required
-          problem={totp.field("current_password")}
-        />
-        {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
-        <button class="button" disabled={totp.busy}>{t("account.totpSetUp")}</button>
-      </form>
-    {/if}
-  </section>
-
-  <section aria-labelledby="passkeys-heading">
-    <h2 id="passkeys-heading">{t("account.passkeys")}</h2>
-    <p class="meta">{t("account.passkeysHint")}</p>
-    {#if passkeysRead && passkeys.length === 0}
-      <p class="meta">{t("account.passkeysNone")}</p>
-    {:else if passkeys.length > 0}
-      <ul class="passkeys" aria-label={t("account.passkeysList")}>
-        {#each passkeys as key (key.id)}
-          <li>
-            <form class="actions" onsubmit={(event) => renameKey(event, key)}>
+    <div class="content">
+      <h1>{t("shell.account")}</h1>
+      {#if section === "profile"}
+        <section aria-labelledby="profile-heading">
+          <h2 id="profile-heading">{t("account.profile")}</h2>
+          <form aria-labelledby="profile-heading" onsubmit={saveProfile}>
+            <Field
+              label={t("form.name")}
+              bind:value={name}
+              autocomplete="name"
+              required
+              problem={profile.field("name")}
+              oninput={() => (profileSaved = false)}
+            />
+            {#if profile.problem}<p class="problem" role="alert">{profile.problem}</p>{/if}
+            {#if profileSaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
+            <button class="button" disabled={profile.busy}>{t("account.save")}</button>
+          </form>
+        </section>
+      {:else if section === "security"}
+        <section aria-labelledby="security-heading">
+          <h2 id="security-heading">{t("account.security")}</h2>
+          <section aria-labelledby="login-heading">
+            <h3 id="login-heading">{t("account.login")}</h3>
+            <form aria-labelledby="login-heading" onsubmit={saveLogin}>
               <Field
-                label={t("account.passkeyName", { name: key.name })}
-                value={drafts[key.id] ?? key.name}
-                oninput={(event) => (drafts[key.id] = event.currentTarget.value)}
+                label={t("form.email")}
+                type="email"
+                bind:value={email}
+                autocomplete="email"
                 required
-                problem={renaming === key.id ? keyRows.field("name") : null}
+                problem={login.field("email")}
+                oninput={() => (loginSaved = "")}
               />
-              <button class="button secondary" disabled={keyRows.busy}>{t("account.passkeyRename")}</button>
-              <Confirm
-                label={t("account.passkeyRemove", { name: key.name })}
-                confirm={t("account.passkeyRemoveConfirm")}
-                danger
-                disabled={keyRows.busy}
-                onconfirm={() => removeKey(key)}
+              <Field
+                label={t("form.newPassword")}
+                type="password"
+                bind:value={password}
+                autocomplete="new-password"
+                problem={login.field("password")}
+                oninput={() => (loginSaved = "")}
               />
+              <Field
+                label={t("form.currentPassword")}
+                type="password"
+                bind:value={currentPassword}
+                autocomplete="current-password"
+                problem={login.field("current_password")}
+              />
+              <p class="meta">{t("account.needsCurrent")}</p>
+              {#if login.problem}<p class="problem" role="alert">{login.problem}</p>{/if}
+              {#if loginSaved}<p class="notice" role="status">{loginSaved}</p>{/if}
+              <button class="button" disabled={login.busy}>{t("account.save")}</button>
             </form>
-            <p class="meta">
-              {t("account.passkeyAdded")} <Time value={key.created_at} /> ·
-              {#if key.last_used_at}
-                {t("account.passkeyUsed")} <Time value={key.last_used_at} />
-              {:else}
-                {t("account.passkeyNeverUsed")}
-              {/if}
-            </p>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if keyRows.problem}<p class="problem" role="alert">{keyRows.problem}</p>{/if}
-    {#if passkeySaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
-    {#if passkeysWork()}
-      <form aria-label={t("account.passkeyAdd")} onsubmit={addKey}>
-        <Field
-          label={t("account.passkeyNewName")}
-          bind:value={passkeyName}
-          required
-          problem={keys.field("name")}
-        />
-        {#if hasPassword}
-          <Field
-            label={t("form.currentPassword")}
-            type="password"
-            bind:value={passkeyPassword}
-            autocomplete="current-password"
-            required
-            problem={keys.field("current_password")}
-          />
-        {/if}
-        {#if keys.problem}<p class="problem" role="alert">{keys.problem}</p>{/if}
-        {#if keys.fields.session}{@render stale(keys)}{/if}
-        <button class="button" disabled={keys.busy}>{t("account.passkeyAdd")}</button>
-      </form>
-    {:else if onIpAddress()}
-      <p class="meta">{t("account.passkeysNoIp")}</p>
-    {/if}
-  </section>
+            {#if pending}
+              <form aria-label={t("account.newEmail")} onsubmit={proveEmail}>
+                <Field
+                  label={t("form.code")}
+                  bind:value={proofCode}
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  spellcheck="false"
+                  required
+                  problem={proof.field("code")}
+                />
+                {#if proof.problem}<p class="problem" role="alert">{proof.problem}</p>{/if}
+                {#if proof.field("email")}<p class="problem" role="alert">{t("account.emailTaken")}</p>{/if}
+                <button class="button" disabled={proof.busy}>{t("account.changeEmail")}</button>
+              </form>
+            {/if}
+          </section>
 
-  <section aria-labelledby="delete-heading">
-    <h2 id="delete-heading">{t("account.delete")}</h2>
-    <p class="meta">{t("account.deleteHint")}</p>
-    {#if hasPassword}
-      <Field
-        label={t("form.currentPassword")}
-        type="password"
-        bind:value={removalPassword}
-        autocomplete="current-password"
-        problem={removal.field("current_password")}
-      />
-    {/if}
-    {#if removal.problem}<p class="problem" role="alert">{removal.problem}</p>{/if}
-    {#if removal.fields.session}{@render stale(removal)}{/if}
-    <div class="actions">
-      <Confirm
-        label={t("account.delete")}
-        confirm={t("account.delete")}
-        danger
-        disabled={removal.busy}
-        onconfirm={remove}
-      />
+          {#if mail}
+            <section aria-labelledby="factor-heading">
+              <h3 id="factor-heading">{t("account.factor")}</h3>
+              {#if app.session!.user.email_2fa}
+                <p class="meta">{t("account.factorOn", { email: app.session!.user.email })}</p>
+                {#if app.session!.user.totp}<p class="meta">{t("account.factorAfterApp")}</p>{/if}
+                <form aria-labelledby="factor-heading" onsubmit={turnFactorOff}>
+                  <Field
+                    label={t("form.currentPassword")}
+                    type="password"
+                    bind:value={factorPassword}
+                    autocomplete="current-password"
+                    required
+                    problem={factor.field("current_password")}
+                  />
+                  {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
+                  <button class="button secondary" disabled={factor.busy}>{t("account.turnOff")}</button>
+                </form>
+              {:else if factorSent}
+                <p class="notice" role="status">
+                  {t("login.codeSent", { email: app.session!.user.email })}
+                </p>
+                <form aria-labelledby="factor-heading" onsubmit={turnFactorOn}>
+                  <Field
+                    label={t("form.code")}
+                    bind:value={factorCode}
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    spellcheck="false"
+                    required
+                    problem={factor.field("code")}
+                  />
+                  {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
+                  <div class="actions">
+                    <button class="button" disabled={factor.busy}>{t("account.turnOn")}</button>
+                    <button class="button secondary" type="button" disabled={factor.busy} onclick={sendFactorCode}>
+                      {t("login.resend")}
+                    </button>
+                  </div>
+                </form>
+              {:else}
+                <p class="meta">{t("account.factorOff")}</p>
+                {#if factor.problem}<p class="problem" role="alert">{factor.problem}</p>{/if}
+                <div class="actions">
+                  <button class="button" type="button" disabled={factor.busy} onclick={sendFactorCode}>
+                    {t("account.turnOn")}
+                  </button>
+                </div>
+              {/if}
+            </section>
+          {/if}
+
+          {#if providers.length > 0 || linked.length > 0}
+            <section aria-labelledby="sso-heading">
+              <h3 id="sso-heading">{t("account.sso")}</h3>
+              {#if ssoOutcome === "linked"}
+                <p class="notice" role="status">{t("account.ssoLinked")}</p>
+              {:else if ssoOutcome === "taken"}
+                <p class="problem" role="alert">{t("account.ssoTaken")}</p>
+              {:else if ssoOutcome}
+                <p class="problem" role="alert">{t("account.ssoFailed")}</p>
+              {/if}
+              {#if sso.problem}<p class="problem" role="alert">{sso.problem}</p>{/if}
+              {#if sso.fields.session}{@render stale(sso)}{/if}
+              {#if hasPassword && providers.some((id) => !linked.includes(id))}
+                <Field
+                  label={t("form.currentPassword")}
+                  type="password"
+                  bind:value={ssoCurrentPassword}
+                  autocomplete="current-password"
+                  problem={sso.field("current_password")}
+                />
+              {/if}
+              <ul class="providers">
+                {#each new Set([...providers, ...linked]) as provider (provider)}
+                  <li>
+                    <span>{provider}: {t(linked.includes(provider) ? "account.ssoOn" : "account.ssoOff")}</span>
+                    {#if linked.includes(provider)}
+                      <button class="button secondary" type="button" disabled={sso.busy} onclick={() => unlink(provider)}>
+                        {t("account.ssoUnlink")}
+                      </button>
+                    {:else if providers.includes(provider)}
+                      <button class="button secondary" type="button" disabled={sso.busy} onclick={() => link(provider)}>
+                        {t("account.ssoLink")}
+                      </button>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+              {#if user.totp && linked.length > 0}<p class="meta">{t("account.ssoNoFactor")}</p>{/if}
+            </section>
+          {/if}
+
+          <section aria-labelledby="totp-heading">
+            <h3 id="totp-heading">{t("account.totp")}</h3>
+            {#if recovery.length > 0}
+              <p class="notice" role="status">{t("account.recoveryHint")}</p>
+              <ol class="recovery" aria-label={t("account.recoveryCodes")}>
+                {#each recovery as code (code)}<li>{code}</li>{/each}
+              </ol>
+              <div class="actions">
+                <button
+                  class="button secondary"
+                  type="button"
+                  onclick={() => copy(recovery.join("\n"), t("account.recoveryCopied"), t("account.recoveryCopyFailed"))}
+                >
+                  {t("account.recoveryCopy")}
+                </button>
+                <button class="button" type="button" onclick={() => (recovery = [])}>{t("account.recoveryDone")}</button>
+              </div>
+            {:else if app.session!.user.totp}
+              <p class="meta">{t("account.totpOn")}</p>
+              <form aria-labelledby="totp-heading" onsubmit={(event) => event.preventDefault()}>
+                <Field
+                  label={t("form.currentPassword")}
+                  type="password"
+                  bind:value={totpPassword}
+                  autocomplete="current-password"
+                  required
+                  problem={totp.field("current_password")}
+                />
+                {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
+                <div class="actions">
+                  <button class="button secondary" type="button" disabled={totp.busy} onclick={() => changeTotp("codes")}>
+                    {t("account.recoveryNew")}
+                  </button>
+                  <button class="button secondary" type="button" disabled={totp.busy} onclick={() => changeTotp("off")}>
+                    {t("account.turnOff")}
+                  </button>
+                </div>
+              </form>
+            {:else if totpSetup}
+              <p class="meta">{t("account.totpScan")}</p>
+              <div class="qr">
+                {#if qr}
+                  <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={t("account.totpQr")}>
+                    <path d={qr.path} />
+                  </svg>
+                {/if}
+              </div>
+              <p class="meta">{t("account.totpKey")} <code class="secret">{grouped(totpSetup.secret)}</code></p>
+              <form aria-labelledby="totp-heading" onsubmit={confirmTotp}>
+                <Field
+                  label={t("account.totpCode")}
+                  bind:value={totpCode}
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  spellcheck="false"
+                  required
+                  problem={totp.field("code")}
+                />
+                {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
+                <div class="actions">
+                  <button class="button" disabled={totp.busy}>{t("account.turnOn")}</button>
+                  <button class="button secondary" type="button" disabled={totp.busy} onclick={cancelTotp}>
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              </form>
+            {:else}
+              <p class="meta">{t("account.totpOff")}</p>
+              <form aria-labelledby="totp-heading" onsubmit={startTotp}>
+                <Field
+                  label={t("form.currentPassword")}
+                  type="password"
+                  bind:value={totpPassword}
+                  autocomplete="current-password"
+                  required
+                  problem={totp.field("current_password")}
+                />
+                {#if totp.problem}<p class="problem" role="alert">{totp.problem}</p>{/if}
+                <button class="button" disabled={totp.busy}>{t("account.totpSetUp")}</button>
+              </form>
+            {/if}
+          </section>
+
+          <section aria-labelledby="passkeys-heading">
+            <h3 id="passkeys-heading">{t("account.passkeys")}</h3>
+            <p class="meta">{t("account.passkeysHint")}</p>
+            {#if passkeysRead && passkeys.length === 0}
+              <p class="meta">{t("account.passkeysNone")}</p>
+            {:else if passkeys.length > 0}
+              <ul class="passkeys" aria-label={t("account.passkeysList")}>
+                {#each passkeys as key (key.id)}
+                  <li>
+                    <form class="actions" onsubmit={(event) => renameKey(event, key)}>
+                      <Field
+                        label={t("account.passkeyName", { name: key.name })}
+                        value={drafts[key.id] ?? key.name}
+                        oninput={(event) => (drafts[key.id] = event.currentTarget.value)}
+                        required
+                        problem={renaming === key.id ? keyRows.field("name") : null}
+                      />
+                      <button class="button secondary" disabled={keyRows.busy}>{t("account.passkeyRename")}</button>
+                      <Confirm
+                        label={t("account.passkeyRemove", { name: key.name })}
+                        confirm={t("account.passkeyRemoveConfirm")}
+                        danger
+                        disabled={keyRows.busy}
+                        onconfirm={() => removeKey(key)}
+                      />
+                    </form>
+                    <p class="meta">
+                      {t("account.passkeyAdded")} <Time value={key.created_at} /> ·
+                      {#if key.last_used_at}
+                        {t("account.passkeyUsed")} <Time value={key.last_used_at} />
+                      {:else}
+                        {t("account.passkeyNeverUsed")}
+                      {/if}
+                    </p>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            {#if keyRows.problem}<p class="problem" role="alert">{keyRows.problem}</p>{/if}
+            {#if passkeySaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
+            {#if passkeysWork()}
+              <form aria-label={t("account.passkeyAdd")} onsubmit={addKey}>
+                <Field
+                  label={t("account.passkeyNewName")}
+                  bind:value={passkeyName}
+                  required
+                  problem={keys.field("name")}
+                />
+                {#if hasPassword}
+                  <Field
+                    label={t("form.currentPassword")}
+                    type="password"
+                    bind:value={passkeyPassword}
+                    autocomplete="current-password"
+                    required
+                    problem={keys.field("current_password")}
+                  />
+                {/if}
+                {#if keys.problem}<p class="problem" role="alert">{keys.problem}</p>{/if}
+                {#if keys.fields.session}{@render stale(keys)}{/if}
+                <button class="button" disabled={keys.busy}>{t("account.passkeyAdd")}</button>
+              </form>
+            {:else if onIpAddress()}
+              <p class="meta">{t("account.passkeysNoIp")}</p>
+            {/if}
+          </section>
+        </section>
+      {:else if section === "preferences"}
+        <section aria-labelledby="preferences-heading">
+          <h2 id="preferences-heading">{t("account.preferences")}</h2>
+          <form aria-labelledby="preferences-heading" onsubmit={saveLanguage}>
+            <Select
+              label={t("account.language")}
+              bind:value={language}
+              options={[
+                { value: "", label: t("account.languageAuto") },
+                ...LANGUAGES.map((value) => ({ value, label: ownName(value) })),
+              ]}
+              problem={preferences.field("language")}
+              onchange={() => (languageSaved = false)}
+            />
+            {#if preferences.problem}<p class="problem" role="alert">{preferences.problem}</p>{/if}
+            {#if languageSaved}<p class="notice" role="status">{t("account.saved")}</p>{/if}
+            <button class="button" disabled={preferences.busy}>{t("account.save")}</button>
+          </form>
+          <!-- The theme is this browser's, so it applies at once, with nothing to save. -->
+          <div class="theme">
+            <Select
+              label={t("account.theme")}
+              value={theme.current}
+              options={ORDER.map((value) => ({ value, label: t(`theme.${value}`) }))}
+              onchange={(event) => setTheme(event.currentTarget.value as Theme)}
+            />
+          </div>
+        </section>
+      {:else if section === "notifications"}
+        <section aria-labelledby="notifications-heading">
+          <h2 id="notifications-heading">{t("account.notificationsAll")}</h2>
+          {#if mail}
+            <h3>{t("account.notifications")}</h3>
+            <p class="meta">
+              {t(app.session!.user.email_notifications ? "account.notificationsOn" : "account.notificationsOff")}
+            </p>
+            {#if notifying.problem}<p class="problem" role="alert">{notifying.problem}</p>{/if}
+            <div class="actions">
+              <button
+                class="button"
+                class:secondary={app.session!.user.email_notifications}
+                type="button"
+                disabled={notifying.busy}
+                onclick={() => chooseNotifications(!app.session!.user.email_notifications)}
+              >
+                {t(app.session!.user.email_notifications ? "account.turnOff" : "account.turnOn")}
+              </button>
+            </div>
+          {:else if mail === false}
+            <p class="meta">{t("account.notificationsNoMail")}</p>
+          {/if}
+        </section>
+      {:else}
+        <section aria-labelledby="delete-heading">
+          <h2 id="delete-heading">{t("account.delete")}</h2>
+          <p class="meta">{t("account.deleteHint")}</p>
+          {#if hasPassword}
+            <Field
+              label={t("form.currentPassword")}
+              type="password"
+              bind:value={removalPassword}
+              autocomplete="current-password"
+              problem={removal.field("current_password")}
+            />
+          {/if}
+          {#if removal.problem}<p class="problem" role="alert">{removal.problem}</p>{/if}
+          {#if removal.fields.session}{@render stale(removal)}{/if}
+          <div class="actions">
+            <Confirm
+              label={t("account.delete")}
+              confirm={t("account.delete")}
+              danger
+              disabled={removal.busy}
+              onconfirm={remove}
+            />
+          </div>
+        </section>
+      {/if}
     </div>
-  </section>
+  </main>
 </Shell>
 
 <style>
+  /* The list of sections on the left of the screen, the shown one centered beside it. */
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .settings nav {
+    position: sticky;
+    top: 0;
+    padding: var(--space-14) var(--space-3);
+  }
+
+  /* A grid item with auto margins shrinks to its content: the column keeps its measure. */
+  .settings .content {
+    width: 100%;
+  }
+
+  .content > section > h2 {
+    margin-top: 0;
+  }
+
+  /* Brut's `heading-3`, for the parts of a section, a rule between two. */
+  .settings h3 {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .settings section section + section {
+    margin-top: var(--space-6);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--line);
+  }
+
+  .theme {
+    margin-top: var(--space-6);
+  }
+
+  @media (max-width: 840px) {
+    .settings {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Above the section, the list takes one or two lines, not five. */
+    .settings nav {
+      position: static;
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .settings nav .rows {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+    }
+  }
+
   .providers {
     list-style: none;
     padding: 0;

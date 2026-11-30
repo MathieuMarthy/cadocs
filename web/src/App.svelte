@@ -1,6 +1,6 @@
 <script lang="ts">
   import Message from "./routes/Message.svelte";
-  import Account from "./routes/Account.svelte";
+  import Account, { SECTIONS, type Section } from "./routes/Account.svelte";
   import History from "./routes/History.svelte";
   import Admin from "./routes/Admin.svelte";
   import ForgotPassword from "./routes/ForgotPassword.svelte";
@@ -24,7 +24,8 @@
 
   type View =
     | { name: "redirect"; to: string }
-    | { name: "login" | "forgot" | "register" | "account" | "admin" | "home" | "not-found" }
+    | { name: "login" | "forgot" | "register" | "admin" | "home" | "not-found" }
+    | { name: "account"; section: Section }
     | { name: "setup"; code: string }
     | { name: "invite" | "reset"; token: string }
     | { name: "workspace" | "settings" | "search"; workspace: WorkspaceRow }
@@ -73,7 +74,12 @@
       const workspace = session.workspaces[0];
       return workspace ? { name: "redirect", to: `/w/${workspace.slug}` } : { name: "home" };
     }
-    if (first === "account" && !second) return { name: "account" };
+    if (first === "account" && !second) {
+      // A provider sends the person back to `/account?oidc=` (ADR 0028), whose answer shows with the providers.
+      return { name: "redirect", to: query.has("oidc") ? `/account/security${search}` : "/account/profile" };
+    }
+    const section = SECTIONS.find((name) => name === second);
+    if (first === "account" && section && rest.length === 0) return { name: "account", section };
     if (first === "admin" && !second && session.user.is_instance_admin) return { name: "admin" };
     if (first === "w" && second) {
       const workspace = session.workspaces.find((item) => item.slug === second);
@@ -122,7 +128,7 @@
 {:else if view.name === "reset"}
   {#key view.token}<ResetPassword token={view.token} />{/key}
 {:else if view.name === "account"}
-  <Account />
+  <Account section={view.section} />
 {:else if view.name === "admin"}
   <Admin />
 {:else if view.name === "workspace"}
