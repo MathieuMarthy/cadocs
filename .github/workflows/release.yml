@@ -18,9 +18,23 @@ jobs:
   draft:
     name: Draft release
     runs-on: ubuntu-24.04
+    # Waiting for ci.yml takes up to its own length, about 10 minutes.
+    timeout-minutes: 30
     permissions:
       contents: write
+      actions: read
     steps:
+      - name: CI passed on the tagged commit
+        # The last ci.yml run on this commit, waited for if still running. A run that main's
+        # concurrency replaced is cancelled: run ci.yml by hand on the tag, then re-run this workflow.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --workflow ci.yml \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$id" ] || { echo "::error::No ci.yml run on $GITHUB_SHA"; exit 1; }
+          gh run watch "$id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null \
+            || { echo "::error::ci.yml run $id did not pass"; exit 1; }
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,6 +45,7 @@ jobs:
     name: Build (${{ matrix.arch }}, ${{ matrix.flavor }})
     needs: draft
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: write
       packages: write
@@ -92,6 +107,7 @@ jobs:
     name: Publish
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       packages: write
@@ -99,6 +115,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
+      - name: Latest
+        # Only the highest version without a pre-release part moves `latest`, so a patch to an older
+        # line or a release candidate leaves it alone.
+        run: |
+          # Its own assignment, so a failed call stops the step instead of reading as no tag.
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate \
+            --jq '.[].ref | ltrimstr("refs/tags/")')
+          highest=$(printf '%s\n' "$tags" | grep -v -e '-' | sort -V | tail -1)
+          latest=$([ "$TAG" = "$highest" ] && echo true || echo false)
+          echo "LATEST=$latest" | tee -a "$GITHUB_ENV"
       - name: Multi-architecture images
         # `X.Y.Z` and `latest` are the default build, `X.Y.Z-s3` and `s3` the S3 one.
         run: |
@@ -107,9 +133,10 @@ jobs:
           version="${TAG#v}"
           for pair in ":latest" "-s3:s3"; do
             suffix="${pair%%:*}" alias="${pair#*:}"
-            docker buildx imagetools create \
-              --tag "$repo:$version$suffix" --tag "$repo:$alias" \
+            tags=(--tag "$repo:$version$suffix")
+            [ "$LATEST" = true ] && tags+=(--tag "$repo:$alias")
+            docker buildx imagetools create "${tags[@]}" \
               "$repo:$version$suffix-amd64" "$repo:$version$suffix-arm64"
           done
       - name: Publish the release
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest="$LATEST"
