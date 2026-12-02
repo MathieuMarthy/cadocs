@@ -79,12 +79,23 @@ test("French has every entry, with the parameters and forms of English", async (
 });
 
 test("release notes show once a browser ran an earlier release, and only if they exist", () => {
-  const notes = i18n.releaseNotes("0.3.0", "0.3.1");
-  assert.ok(notes.features.length > 0 && notes.fixes.length > 0);
-  assert.ok(notes.features.every((key) => key.startsWith("news.0.3.1.feature.")));
-  assert.ok(notes.fixes.every((key) => key.startsWith("news.0.3.1.fix.")));
-  const none = { features: [], fixes: [] };
-  assert.deepEqual(i18n.releaseNotes(null, "0.3.1"), none);
-  assert.deepEqual(i18n.releaseNotes("0.3.1", "0.3.1"), none);
-  assert.deepEqual(i18n.releaseNotes("0.3.1", "9.9.9"), none);
+  const [notes, ...rest] = i18n.releaseNotes("0.3.0", "0.3.1");
+  assert.equal(rest.length, 0);
+  assert.equal(notes!.version, "0.3.1");
+  assert.ok(notes!.features.length > 0 && notes!.fixes.length > 0);
+  assert.ok(notes!.features.every((key) => key.startsWith("news.0.3.1.feature.")));
+  assert.ok(notes!.fixes.every((key) => key.startsWith("news.0.3.1.fix.")));
+  assert.deepEqual(i18n.releaseNotes(null, "0.3.1"), []);
+  assert.deepEqual(i18n.releaseNotes("0.3.1", "0.3.1"), []);
+  assert.deepEqual(i18n.releaseNotes("9.9.8", "9.9.9"), []);
+  assert.deepEqual(i18n.releaseNotes("0.3.2", "0.3.1"), []);
+});
+
+test("release notes gather every release since the one a browser last ran, newest first", () => {
+  const versions = (seen: string, current: string) =>
+    i18n.releaseNotes(seen, current).map((release) => release.version);
+  assert.deepEqual(versions("0.3.0", "0.3.2"), ["0.3.2", "0.3.1"]);
+  assert.deepEqual(versions("0.3.1", "0.3.2"), ["0.3.2"]);
+  // Versions compare by number: 0.3.2 is older than 0.3.10.
+  assert.deepEqual(versions("0.3.10", "0.4.0"), []);
 });

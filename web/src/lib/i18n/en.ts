@@ -587,6 +587,7 @@ export const en = {
     "your account's settings come in sections, each at its own address, and the theme is one of your preferences.",
   "news.0.3.2.feature.shortcuts":
     "keyboard shortcuts for a new page, the sidebar, the page's text and settings, all listed with `?`.",
+  "news.0.3.2.feature.missed": "what's new lists every release you missed, not only the last one.",
   "news.0.3.2.fix.userMenu": "your name in the sidebar stays readable under the pointer.",
   "news.0.3.2.fix.toggle": "a toggle clicked several times in a row no longer disappears.",
 } satisfies Record<string, string | { one?: string; other: string }>;

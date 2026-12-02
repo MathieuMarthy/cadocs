@@ -618,6 +618,8 @@ export const fr: Catalogue = {
     "les réglages de votre compte sont rangés en sections, chacune à sa propre adresse, et le thème fait partie de vos préférences.",
   "news.0.3.2.feature.shortcuts":
     "des raccourcis clavier pour une nouvelle page, la barre latérale, le texte de la page et les réglages, tous listés avec `?`.",
+  "news.0.3.2.feature.missed":
+    "les nouveautés listent toutes les versions que vous avez manquées, pas seulement la dernière.",
   "news.0.3.2.fix.userMenu": "votre nom dans la barre latérale reste lisible sous le pointeur.",
   "news.0.3.2.fix.toggle": "un bloc repliable cliqué plusieurs fois de suite ne disparaît plus.",
 };
