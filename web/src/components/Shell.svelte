@@ -7,6 +7,18 @@
 
   /** Where the tree was scrolled, kept while screens each mount their own shell. */
   let treeScroll = 0;
+
+  const HIDDEN_KEY = "cadocs-sidebar-hidden";
+  /** The sidebar of a wide window, hidden with its shortcut, stays so in this browser. */
+  let sidebarHidden = $state(read());
+
+  function read() {
+    try {
+      return localStorage.getItem(HIDDEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
 </script>
 
 <script lang="ts">
@@ -14,20 +26,23 @@
 
   import { api, type Workspace } from "../lib/api";
   import { t } from "../lib/i18n";
-  import { Form } from "../lib/form.svelte";
+  import { describe, Form } from "../lib/form.svelte";
   import {
     declineInvitation,
     joinInvitation,
     loadInvitations,
     pending,
   } from "../lib/invitations.svelte";
-  import { acquireNav, lastWorkspace, type Nav } from "../lib/nav.svelte";
+  import { acquireNav, canEdit, lastWorkspace, type Nav, type PageRow } from "../lib/nav.svelte";
+  import { notify } from "../lib/notice.svelte";
   import { navigate, route } from "../lib/router.svelte";
   import { app, signOut } from "../lib/session.svelte";
+  import { inText, isMac, keyNames, matches, shortcuts, type Action } from "../lib/shortcuts";
   import { nextTheme, theme } from "../lib/theme.svelte";
   import type { IconName } from "./icons";
   import IconButton from "./IconButton.svelte";
   import Notifications from "./Notifications.svelte";
+  import Shortcuts from "./Shortcuts.svelte";
   import Menu, { type MenuItem } from "./Menu.svelte";
   import NewWorkspace from "./NewWorkspace.svelte";
   import Source from "./Source.svelte";
@@ -42,6 +57,7 @@
     end,
     bare = false,
     guess = true,
+    here = null,
     children,
   }: {
     title: string;
@@ -57,6 +73,8 @@
     /** Without a `workspace`, show the one whose tree showed last, else the first one. A page
      * whose workspace is unknown shows none. */
     guess?: boolean;
+    /** The page open, beside which the new page shortcut puts one. */
+    here?: PageRow | null;
     children: Snippet;
   } = $props();
 
@@ -104,6 +122,7 @@
 
   const userItems = $derived<MenuItem[]>([
     { icon: "user", label: t("shell.account"), href: "/account" },
+    { icon: "keyboard", label: t("shortcuts.title"), select: () => (showShortcuts = true) },
     {
       icon: themeIcon[theme.current]!,
       label: t("theme.button", { theme: t(`theme.${theme.current}`) }),
@@ -159,20 +178,71 @@
     };
   });
 
-  // `Ctrl K`, or `⌘ K`, opens search from any screen of a workspace, or goes back to its field.
-  $effect(() => {
-    if (!current) return;
-    const slug = current.slug;
-    const key = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
-      if (event.altKey || event.shiftKey) return;
-      event.preventDefault();
+  const mac = isMac(navigator.platform);
+  const searchKeys = keyNames("Mod-k", mac).join(" ");
+  let showShortcuts = $state(false);
+
+  function toggleSidebar() {
+    if (matchMedia("(max-width: 840px)").matches) { // i18n-ignore
+      if (drawer) closeDrawer(true);
+      else void openDrawer();
+      return;
+    }
+    const inside = sidebar?.contains(document.activeElement);
+    sidebarHidden = !sidebarHidden;
+    // The menu button that brings it back keeps the keyboard's place.
+    if (sidebarHidden && inside) void tick().then(() => opener?.focus());
+    try {
+      localStorage.setItem(HIDDEN_KEY, sidebarHidden ? "1" : "0");
+    } catch {
+      // Storage can be blocked: the sidebar then shows again at the next load.
+    }
+  }
+
+  async function newPage() {
+    if (!nav) return;
+    const beside = here && here.workspace_id === nav.workspace.id && canEdit(here.role) ? here : null;
+    const space = beside?.space_id ?? nav.spaces.find((item) => canEdit(item.role))?.id;
+    if (!space) return;
+    try {
+      const page = await nav.create(space, beside?.parent_id ?? null);
+      navigate(`/?page=${page.id}`);
+    } catch (error) {
+      notify(describe(error));
+    }
+  }
+
+  /** False leaves the key to the browser. */
+  const actions: Record<Action, () => boolean | void> = {
+    // From any screen of a workspace, or back to the field of the search screen.
+    search: () => {
       const field = document.querySelector<HTMLInputElement>(".search-query input");
       if (field) {
         field.focus();
         field.select();
+      } else if (current) {
+        navigate(`/w/${current.slug}/search`);
       } else {
-        navigate(`/w/${slug}/search`);
+        return false;
+      }
+    },
+    newPage: () => void newPage(),
+    sidebar: toggleSidebar,
+    editor: () => document.querySelector<HTMLElement>("main.page .ProseMirror")?.focus(),
+    settings: () => navigate("/account"),
+    help: () => (showShortcuts = true),
+  };
+
+  $effect(() => {
+    const key = (event: KeyboardEvent) => {
+      // A key held down repeats: one press, one action.
+      if (event.defaultPrevented || event.isComposing || event.repeat || showShortcuts) return;
+      for (const item of shortcuts.flatMap((group) => group.items)) {
+        if (!item.action || !item.keys.some((keys) => matches(event, keys, mac))) continue;
+        // A key without Ctrl or ⌘ types itself in a field or the editor.
+        if (!item.keys[0]!.startsWith("Mod-") && inText(event.target)) return;
+        if (actions[item.action]() !== false) event.preventDefault();
+        return;
       }
     };
     window.addEventListener("keydown", key);
@@ -190,7 +260,7 @@
 
 <svelte:head><title>{t("document.title", { title })}</title></svelte:head>
 
-<div class="shell" class:drawer-open={drawer}>
+<div class="shell" class:drawer-open={drawer} class:sidebar-hidden={sidebarHidden}>
   <aside bind:this={sidebar} id={drawerId} class="sidebar">
     <!-- The drawer covers the menu button of the top bar, so it closes from here. -->
     <IconButton class="drawer-close" icon="x" verb={t("shell.closeSidebar")} onclick={() => closeDrawer(true)} />
@@ -254,9 +324,9 @@
         class="search-field"
         href="/w/{current.slug}/search"
         aria-label={t("search.title")}
-        aria-keyshortcuts="Control+K"
+        aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
       >
-        <span>{t("search.field")}</span><kbd>{t("search.shortcut")}</kbd>
+        <span>{t("search.field")}</span><kbd>{searchKeys}</kbd>
       </a>
       <ul class="rows">
         <li>
@@ -321,7 +391,7 @@
         verb={t("shell.openSidebar")}
         aria-expanded={drawer}
         aria-controls={drawerId}
-        onclick={() => (drawer ? closeDrawer(false) : void openDrawer())}
+        onclick={() => (sidebarHidden ? toggleSidebar() : drawer ? closeDrawer(false) : void openDrawer())}
       />
       <nav class="breadcrumb" aria-label={t("shell.location")}>
         {#if current && crumbWorkspace}
@@ -346,3 +416,4 @@
 </div>
 
 <WhatsNew />
+{#if showShortcuts}<Shortcuts onclose={() => (showShortcuts = false)} />{/if}

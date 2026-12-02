@@ -319,6 +319,17 @@ h2 {
   min-height: 100vh;
 }
 
+/* Hidden by its shortcut on a wide screen: the menu button of the top bar brings it back. */
+@media (min-width: 841px) {
+  .sidebar-hidden .sidebar {
+    display: none;
+  }
+
+  .sidebar-hidden .icon-button.drawer-button {
+    display: inline-flex;
+  }
+}
+
 /* On screen while the page scrolls: the tree scrolls alone, the footer stays. */
 .sidebar {
   position: sticky;
@@ -511,7 +522,8 @@ button.row.user-button[aria-expanded="true"] {
   border-color: var(--ink);
 }
 
-.search-field kbd {
+.search-field kbd,
+.shortcuts-dialog kbd {
   padding: 0 4px;
   border: 1px solid var(--line);
   font-family: var(--font-mono);
@@ -888,6 +900,38 @@ button.row:hover {
 
 .news-dialog h3 {
   margin-top: var(--space-3);
+}
+
+/* Keyboard shortcuts (step 80): a table per group, what it does at left, its keys at right. */
+.shortcuts-dialog h3 {
+  margin-top: var(--space-4);
+}
+
+.shortcuts-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shortcuts-dialog th,
+.shortcuts-dialog td {
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: baseline;
+}
+
+.shortcuts-dialog th {
+  padding-right: var(--space-3);
+  font-weight: 400;
+  text-align: left;
+}
+
+.shortcuts-dialog td {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.shortcuts-dialog kbd + kbd {
+  margin-left: 2px;
 }
 
 /* A checkbox as the design system draws boxes: square, `ink`, filled when on. */

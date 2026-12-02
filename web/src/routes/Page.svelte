@@ -336,7 +336,7 @@
     <main class="page"><Skeleton kind="page" since={started} /></main>
   </Shell>
 {:else}
-  <Shell title={shownTitle} {workspace} guess={false} {crumbs} bare>
+  <Shell title={shownTitle} {workspace} guess={false} {crumbs} here={row} bare>
     {#snippet end()}
       <span bind:this={status} class="status" role="status"></span>
       <div bind:this={presence} class="presence"></div>
