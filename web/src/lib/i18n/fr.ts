@@ -612,7 +612,7 @@ export const fr: Catalogue = {
   "news.0.3.2.feature.passkeys":
     "connectez-vous avec une clé d'accès, depuis le champ email ou son propre bouton. ajoutez et nommez les vôtres dans votre compte.",
   "news.0.3.2.feature.invitations":
-    "inviter suggère des personnes de l'instance, et une invitation se rejoint depuis le sélecteur d'espace de travail, sans lien.",
+    "inviter suggère des personnes de l'instance, et un compte à l'adresse confirmée rejoint depuis le sélecteur d'espace de travail, sans lien.",
   "news.0.3.2.feature.callout": "les encadrés ont un nouvel aspect.",
   "news.0.3.2.feature.settings":
     "les réglages de votre compte sont rangés en sections, chacune à sa propre adresse, et le thème fait partie de vos préférences.",

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { fingerprint } from "../src/editor/fingerprint.ts";
 
@@ -96,6 +97,13 @@ export class TestServer {
 
   get database() {
     return join(this.dataDir, "cadocs.db");
+  }
+
+  /** Marks an account's address proven, as a code by mail would: invitations by id need it. */
+  proveAddress(userId: string) {
+    const database = new DatabaseSync(this.database);
+    database.prepare("UPDATE users SET email_verified_at = 1 WHERE id = ?").run(userId);
+    database.close();
   }
 
   private async post(path: string, body: unknown, headers: Record<string, string> = {}) {
