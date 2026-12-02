@@ -40,7 +40,7 @@ What a change to the front end or its tests must know.
 - Tree drags carry `application/x-cadocs-page`. A drop on the top quarter of a row goes before it, the bottom quarter after, in between under it, on a space at the end of its root.
 - Tree actions are `display: none` until the row is hovered or focused, so tests point at the row first (`press` in `navigation.spec.ts`) or use `includeHidden`. An open menu keeps them through `:has([aria-expanded="true"])`, or moving focus into the menu would remove it.
 - `lib/actions.ts` holds what the tree and the page's top bar share (`copy`, `pageLink`, `trashPage` with its `undo`). `trashPage` leaves a page shown under the trashed one for its parent, or `/w/<slug>`; the page view tells it what shows through `showPage([...ancestors, id])`. `undo` goes back, bumping `reopened` (part of the page view's key) to mount it again.
-- Left open: no keyboard way to move a page; no `rename` in the tree menu (`PATCH /pages/{id}` takes a title); trashing an ancestor while on the history route leaves that history on screen; `open the parent page` can land on a trashed page when an ancestor further up was trashed.
+- Left open: no keyboard way to move a page; no `rename` in the tree menu (`PATCH /pages/{id}` takes a title); trashing an ancestor while on the history route leaves that history on screen; `open the parent page` can land on a trashed page when an ancestor further up was trashed. `navigation` `a page moves to trash from its menu by keyboard alone` failed 2 runs in 5 locally at step 82 (with Helium; CI green): after Escape, the second Enter finds no menu. Not looked into.
 
 ## Page view
 

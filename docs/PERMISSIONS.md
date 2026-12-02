@@ -31,7 +31,7 @@ Instance admins have no implicit access to content. Their role covers accounts, 
 | Change or remove an `owner`, or grant `owner` | no | no | yes |
 | Delete the workspace | no | no | yes |
 
-An invitation made for an account (one held its address when it was made) is also the account's to accept or decline by id, whatever its role anywhere, as long as it holds that address.
+An invitation made for an account (one held its address, proven, when it was made) is also the account's to accept or decline by id, whatever its role anywhere, as long as it holds that address.
 
 A workspace always keeps at least one owner. Any change that would remove the last one returns `409 conflict`.
 
