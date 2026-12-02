@@ -898,7 +898,17 @@ button.row:hover {
   font-weight: 600;
 }
 
-.news-dialog h3 {
+/* Several releases missed: each version heads its own labels, now h4. */
+.news-dialog h3:not(.label) {
+  font-weight: 600;
+}
+
+.news-dialog h4 {
+  margin: 0;
+  font-weight: 400;
+}
+
+.news-dialog :is(h3, h4) {
   margin-top: var(--space-3);
 }
 

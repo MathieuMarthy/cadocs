@@ -41,16 +41,28 @@ export function t(key: Key, params: Params = {}): string {
   );
 }
 
+/** Whether release `a` comes after release `b`, comparing `major.minor.patch` by number. */
+function after(a: string, b: string) {
+  const [x, y] = [a, b].map((version) => version.split(".").map(Number));
+  const at = x!.findIndex((part, i) => part !== y![i]);
+  return at >= 0 && x![at]! > y![at]!;
+}
+
 /**
- * What changed in `current` (step 81), as the keys of its entries by kind: none for a browser that
- * never ran an earlier release (`seen` is `null`), nor for the release it last ran.
+ * What changed since the release a browser last ran (step 81), up to `current`, newest first, as
+ * the keys of each release's entries by kind: none for a browser that never ran an earlier
+ * release (`seen` is `null`). A release with no entries is left out.
  */
 export function releaseNotes(seen: string | null, current: string) {
-  const of = (kind: string) =>
-    seen === null || seen === current
-      ? []
-      : (Object.keys(en) as Key[]).filter((key) => key.startsWith(`news.${current}.${kind}.`));
-  return { features: of("feature"), fixes: of("fix") };
+  const releases = new Map<string, { version: string; features: Key[]; fixes: Key[] }>();
+  if (seen === null) return [];
+  for (const key of Object.keys(en) as Key[]) {
+    const [, version, kind] = /^news\.(\d+\.\d+\.\d+)\.(feature|fix)\./.exec(key) ?? [];
+    if (!version || !after(version, seen) || after(version, current)) continue;
+    if (!releases.has(version)) releases.set(version, { version, features: [], fixes: [] });
+    releases.get(version)![kind === "feature" ? "features" : "fixes"].push(key);
+  }
+  return [...releases.values()].sort((a, b) => (after(a.version, b.version) ? -1 : 1));
 }
 
 /**
