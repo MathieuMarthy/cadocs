@@ -25,10 +25,11 @@ impl Api {
         reply
     }
 
+    /// An account with a proven address, as a code or a provider leaves it.
     async fn named(&self, id: &str, email: &str, name: &str) -> Login {
         let login = self.add_and_login(id, email).await;
         self.sql(&format!(
-            "UPDATE users SET name = '{name}' WHERE id = '{id}'"
+            "UPDATE users SET name = '{name}', email_verified_at = 1 WHERE id = '{id}'"
         ))
         .await;
         login
@@ -264,4 +265,33 @@ async fn with_a_relay_an_invitation_mails_its_link_in_the_workspace_language() {
     api.invite(&ada, &ws, "eve@example.org").await;
     settle().await;
     assert_eq!(relay.messages().len(), 3);
+}
+
+#[tokio::test]
+async fn an_address_nobody_proved_needs_the_link() {
+    // Without a relay an account takes any free address at once: it must not collect the
+    // invitations later made for it.
+    let (api, ada) = logged_in().await;
+    let ws = api.first_workspace().await;
+    let bob = api.add_and_login(BOB, "bob@example.org").await;
+    let invitation = api.invite(&ada, &ws, "bob@example.org").await;
+    let id = invitation.body["id"].as_str().unwrap();
+    assert!(api.pending(&bob).await.is_empty());
+    let path = format!("/me/invitations/{id}/accept");
+    let reply = api.send("POST", &path, &bob.headers(), json!({})).await;
+    assert_eq!(reply.status, 404, "{reply:?}");
+    let query = format!(
+        "SELECT count(*) FROM workspace_invitations WHERE id = '{id}' AND invitee_id IS NULL"
+    );
+    assert_eq!(api.number(&query).await, 1);
+
+    // An invitation of an earlier release, tied to an unproven holder, is not listed either.
+    api.sql(&format!(
+        "UPDATE workspace_invitations SET invitee_id = '{BOB}'"
+    ))
+    .await;
+    assert!(api.pending(&bob).await.is_empty());
+    let reply = api.send("POST", &path, &bob.headers(), json!({})).await;
+    assert_eq!(reply.status, 404, "{reply:?}");
+    assert_eq!(api.role_of(&ws, BOB).await, 0);
 }

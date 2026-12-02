@@ -538,6 +538,7 @@ test("an existing account is suggested, and joins from the workspace selector wi
   browser,
 }) => {
   const member = await server.addMember("grace@example.org");
+  server.proveAddress(member.id);
   const second = await server.call("POST", "/workspaces", { name: "Second" });
   const third = await server.call("POST", "/workspaces", { name: "Third" });
   const body = { email: "grace@example.org", role: "member" };
@@ -587,6 +588,7 @@ test("suggestions close when the form submits, and a link accepted in the tab le
   browser,
 }) => {
   const member = await server.addMember("grace@example.org");
+  server.proveAddress(member.id);
   const second = await server.call("POST", "/workspaces", { name: "Second" });
   await asOwner(page, server);
   await page.goto(`${server.url}/w/${second.slug}/settings`);

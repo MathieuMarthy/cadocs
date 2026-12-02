@@ -27,9 +27,10 @@ const SELECT_USABLE: &str = "SELECT id, workspace_id, email, role FROM workspace
      WHERE token_hash = ?1 AND expires_at > ?2";
 
 /// The invitations of `?1` it may use by id at `?2`: made for it while it held the address it
-/// still holds, so an address taken since the invitation needs the link.
+/// still holds, proven, so an address taken since the invitation, or never proven, needs the link.
 const FROM_PENDING: &str = "FROM workspace_invitations i
      JOIN users u ON u.id = i.invitee_id AND u.email = i.email AND u.disabled_at IS NULL
+                 AND u.email_verified_at IS NOT NULL
      JOIN workspaces w ON w.id = i.workspace_id JOIN users b ON b.id = i.invited_by
      WHERE i.invitee_id = ?1 AND i.expires_at > ?2";
 
@@ -440,19 +441,21 @@ impl WorkspaceStore for SqliteStore {
         let action = WorkspaceAction::ManageInvitations;
         authorize(&mut tx, &new.workspace_id, &new.invited_by, action).await?;
 
-        let holder: Option<(String, bool)> = sqlx::query_as(
+        let holder: Option<(String, bool, bool)> = sqlx::query_as(
             "SELECT u.id, EXISTS (SELECT 1 FROM workspace_members m
-                                  WHERE m.workspace_id = ?1 AND m.user_id = u.id)
+                                  WHERE m.workspace_id = ?1 AND m.user_id = u.id),
+                    u.email_verified_at IS NOT NULL
              FROM users u WHERE u.email = ?2",
         )
         .bind(&new.workspace_id)
         .bind(&new.email)
         .fetch_optional(&mut *tx)
         .await?;
-        if holder.as_ref().is_some_and(|(_, member)| *member) {
+        if holder.as_ref().is_some_and(|(_, member, _)| *member) {
             return Err(StoreError::AlreadyMember);
         }
-        let invitee = holder.map(|(id, _)| id);
+        // Without a relay an account takes a free address unproven: only a proven one is told.
+        let invitee = holder.and_then(|(id, _, proven)| proven.then_some(id));
 
         sqlx::query("DELETE FROM workspace_invitations WHERE workspace_id = ?1 AND email = ?2")
             .bind(&new.workspace_id)

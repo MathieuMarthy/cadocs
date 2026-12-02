@@ -316,6 +316,9 @@ async fn a_notification_is_sent_to_its_user_alone() {
 async fn an_invitation_is_sent_to_the_sockets_of_the_invited_account() {
     let wiki = wiki().await;
     let bob = wiki.bob().await;
+    // Only an account that proved its address is told (step 82).
+    let proven = format!("UPDATE users SET email_verified_at = 1 WHERE id = '{BOB}'");
+    wiki.api.sql(&proven).await;
     let mut ada_socket = wiki.socket(&wiki.ada).await;
     let mut bob_socket = wiki.socket(&bob).await;
     let reply = wiki

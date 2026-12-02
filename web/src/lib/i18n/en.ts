@@ -581,7 +581,7 @@ export const en = {
   "news.0.3.2.feature.passkeys":
     "log in with a passkey, from the email field or its own button. add and name yours in your account.",
   "news.0.3.2.feature.invitations":
-    "inviting suggests people of the instance, and an invitation can be joined from the workspace selector, with no link.",
+    "inviting suggests people of the instance, and an account with a confirmed address joins from the workspace selector, with no link.",
   "news.0.3.2.feature.callout": "callouts have a new look.",
   "news.0.3.2.feature.settings":
     "your account's settings come in sections, each at its own address, and the theme is one of your preferences.",
