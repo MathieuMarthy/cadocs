@@ -708,6 +708,13 @@ test("the caret stays beside the name when the workspace name is cut", async ({ 
   expect(box!.height).toBeLessThan(28);
 });
 
+/** The highest version below `version`, so that only `version`'s notes are newer than it. */
+const justBefore = (version: string) => {
+  const parts = version.split(".").map(Number);
+  const at = parts.findLastIndex((part) => part > 0);
+  return parts.map((part, i) => (i < at ? part : i === at ? part - 1 : 999)).join(".");
+};
+
 test("what's new shows once after an upgrade, and not to a browser on its first visit", async ({
   page,
   server,
@@ -722,13 +729,24 @@ test("what's new shows once after an upgrade, and not to a browser on its first 
   const version = await page.evaluate(() => localStorage.getItem("cadocs-version"));
   expect(version).toBeTruthy();
 
-  // The browser last ran an earlier release.
-  await page.evaluate(() => localStorage.setItem("cadocs-version", "0.0.0"));
+  // The browser last ran the release just before this one: its notes alone, by kind.
+  await page.evaluate((seen) => localStorage.setItem("cadocs-version", seen), justBefore(version!));
   await page.reload();
   await expect(news).toBeVisible();
   await expect(news.getByRole("heading", { level: 2 })).toHaveText(`what's new in ${version}`);
   await expect(news.getByRole("heading", { level: 3 })).toHaveText(["features", "fixes"]);
   await expect(news.getByRole("list")).toHaveCount(2);
+  await news.getByRole("button", { name: "close" }).click();
+  await expect(news).toHaveCount(0);
+
+  // It missed several releases: each under its version, newest first, back to 0.3.1, the first with notes.
+  await page.evaluate(() => localStorage.setItem("cadocs-version", "0.0.0"));
+  await page.reload();
+  await expect(news).toBeVisible();
+  const versions = news.getByRole("heading", { level: 3 });
+  await expect(versions.first()).toHaveText(version!);
+  await expect(versions.last()).toHaveText("0.3.1");
+  await expect(news.getByRole("heading", { level: 4, name: "features" }).first()).toBeVisible();
   await news.getByRole("button", { name: "close" }).click();
   await expect(news).toHaveCount(0);
 
