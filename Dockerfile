@@ -15,7 +15,7 @@ COPY crates/cadocs-content/tests crates/cadocs-content/tests
 RUN npm --prefix web run build
 
 # Bookworm's glibc 2.36, the oldest a release binary asks for. The toolchain is the one CI pins.
-FROM rust:1.99.1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS build
+FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
 ARG FEATURES=""
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
@@ -28,7 +28,7 @@ RUN cargo build --release --locked -p cadocs-server --features "$FEATURES" \
 FROM scratch AS binary
 COPY --from=build /cadocs /cadocs
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:cc66d222f0a7ec996b78a99fe76a969bc80b539a5016ad866c14d1949bc6d0ab
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 COPY --from=build /cadocs /usr/local/bin/cadocs
 # Owned by the image's user, so a new named volume is too.
 COPY --from=build --chown=nonroot:nonroot /data /data
