@@ -7,9 +7,6 @@ import { fileURLToPath } from "node:url";
 
 /** Each advisory let through, by its GHSA id, with why. Remove one once a fixed version exists. */
 export const IGNORED: Record<string, string> = {
-  // ReDoS in picomatch <= 4.0.7, with no fixed version yet. Only Vite and its globbing use it, at
-  // build time, on the project's own patterns: nothing of it ships in web/dist or the binary.
-  "GHSA-fc5q-39xc-vjpf": "build-time only, no fixed version (picomatch <= 4.0.7)",
 };
 
 const FAILING = new Set(["high", "critical"]);
