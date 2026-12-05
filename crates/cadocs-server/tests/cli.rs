@@ -408,3 +408,13 @@ fn the_server_says_when_mail_is_off_and_a_second_factor_is_on() {
         "{line}"
     );
 }
+
+#[test]
+fn a_stop_right_after_listening_is_a_clean_exit() {
+    let dir = TempDir::new().unwrap();
+    let mut server = start(cadocs(dir.path()));
+    let pid = server.0.id().to_string();
+    assert!(Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
+    let status = server.0.wait().unwrap();
+    assert!(status.success(), "{status}");
+}

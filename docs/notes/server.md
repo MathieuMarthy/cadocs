@@ -59,6 +59,7 @@ What a change to HTTP, sockets, sessions, administration or mail must know.
 - One task per socket does everything (`ws.rs`), since `Connection::next` takes `&mut self`: a blocked send stops that socket's reads, up to `CADOCS_PING_TIMEOUT_SECS`.
 - The `tungstenite` version must stay axum's, or the downcast behind `1009` stops matching (a test covers it). A frame far over the limit can lose its `1009` to a TCP reset.
 - `serve` flushes rooms before it waits on HTTP, and bounds that wait, or a stalled client holds up shutdown.
+- `shutdown_signal` registers `SIGTERM` and `SIGINT` when called, before the bind: as an `async fn` it ran on its first poll, after the bind, and a stop sent between `listening` and that poll killed the process (step 89, `cli.rs`).
 
 ## Events
 
