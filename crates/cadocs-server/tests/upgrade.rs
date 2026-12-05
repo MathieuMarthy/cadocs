@@ -202,4 +202,16 @@ async fn check(release: &str) {
     assert_eq!(reply.status, 204, "{release}: {reply:?}");
     let reply = get(&api, release, &bob, "/me/plugins").await;
     assert_eq!(reply.body["plugins"][0]["enabled"], true, "{release}");
+    // And a content plugin the workspace offers, that Bob enables.
+    let offer = format!("/workspaces/{workspace}/plugins/hello");
+    let reply = api.raw("PUT", &offer, &ada.headers(), b"").await;
+    assert_eq!(reply.status, 204, "{release}: {reply:?}");
+    let body = json!({ "enabled": true });
+    let reply = api
+        .send("PUT", &format!("{offer}/me"), &bob.headers(), body)
+        .await;
+    assert_eq!(reply.status, 204, "{release}: {reply:?}");
+    let path = format!("/workspaces/{workspace}/plugins");
+    let reply = get(&api, release, &bob, &path).await;
+    assert_eq!(reply.body["plugins"][0]["enabled"], true, "{release}");
 }

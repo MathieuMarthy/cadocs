@@ -297,3 +297,136 @@ async fn each_user_enables_their_user_plugins_from_the_defaults() {
         .await;
     assert_eq!((reply.status, reply.code()), (401, "unauthenticated"));
 }
+
+fn offers(reply: &common::Reply) -> Vec<(&str, bool, bool)> {
+    assert_eq!(reply.status, 200, "{reply:?}");
+    reply.body["plugins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (
+                one["id"].as_str().unwrap(),
+                one["offered"].as_bool().unwrap(),
+                one["enabled"].as_bool().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_workspace_offers_content_plugins_that_each_member_enables() {
+    let dir = TempDir::new().unwrap();
+    let chart = json!({
+        "id": "chart",
+        "version": "2.0.0",
+        "family": "content",
+        "api": 1,
+        "name": { "en": "Chart", "fr": "Graphique" },
+        "js": "index.js",
+        "kinds": ["chart", "graph"],
+        "enabled_by_default": true,
+    });
+    install(dir.path(), "chart", "2.0.0", chart, &[("index.js", "")]);
+    let api = start_in(dir).await;
+    let ada = Login::from(&api.setup().await);
+    let ws = api.first_workspace().await;
+    let bob = api
+        .add_member(&ws, OTHER, "bob@example.org", "member")
+        .await;
+    let list = format!("/workspaces/{ws}/plugins");
+    let offer = |id: &str| format!("/workspaces/{ws}/plugins/{id}");
+
+    // An admin sees every installed content plugin, a member the offered ones only.
+    let reply = api.get(&ada, &list).await;
+    assert_eq!(
+        reply.body["plugins"][0],
+        json!({
+            "id": "chart", "version": "2.0.0", "family": "content",
+            "name": { "en": "Chart", "fr": "Graphique" }, "kinds": ["chart", "graph"],
+            "enabled_by_default": true, "builtin": false,
+            "js": "/plugins/chart/2.0.0/index.js", "css": null,
+            "offered": false, "enabled": true,
+        })
+    );
+    assert_eq!(
+        offers(&reply),
+        [("chart", false, true), ("hello", false, false)]
+    );
+    assert_eq!(offers(&api.get(&bob, &list).await), []);
+
+    // Offering twice is fine; a user plugin, a missing one or a wrong case is not offered.
+    for id in ["chart", "hello", "hello"] {
+        let reply = api.raw("PUT", &offer(id), &ada.headers(), b"").await;
+        assert_eq!(reply.status, 204, "{id}: {reply:?}");
+    }
+    for id in ["night", "missing", "Chart"] {
+        let reply = api.raw("PUT", &offer(id), &ada.headers(), b"").await;
+        assert_eq!((reply.status, reply.code()), (404, "not_found"), "{id}");
+    }
+    let expected = [("chart", true, true), ("hello", true, false)];
+    assert_eq!(offers(&api.get(&bob, &list).await), expected);
+
+    // Each member chooses for themselves.
+    for (id, enabled) in [("chart", false), ("hello", true)] {
+        let path = format!("{}/me", offer(id));
+        let body = json!({ "enabled": enabled });
+        let reply = api.send("PUT", &path, &bob.headers(), body).await;
+        assert_eq!(reply.status, 204, "{reply:?}");
+    }
+    let expected = [("chart", true, false), ("hello", true, true)];
+    assert_eq!(offers(&api.get(&bob, &list).await), expected);
+    let expected = [("chart", true, true), ("hello", true, false)];
+    assert_eq!(offers(&api.get(&ada, &list).await), expected);
+    let path = format!("{}/me", offer("chart"));
+    let reply = api.send("PUT", &path, &bob.headers(), json!({})).await;
+    assert_eq!(reply.status, 400, "{reply:?}");
+
+    // Withdrawing drops the choices: offered again, it starts from the default.
+    let reply = api
+        .raw("DELETE", &offer("chart"), &ada.headers(), b"")
+        .await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    let reply = api
+        .raw("DELETE", &offer("chart"), &ada.headers(), b"")
+        .await;
+    assert_eq!((reply.status, reply.code()), (404, "not_found"));
+    assert_eq!(offers(&api.get(&bob, &list).await), [("hello", true, true)]);
+    let body = json!({ "enabled": true });
+    for id in ["chart", "night", "missing"] {
+        let path = format!("{}/me", offer(id));
+        let reply = api.send("PUT", &path, &bob.headers(), body.clone()).await;
+        assert_eq!((reply.status, reply.code()), (404, "not_found"), "{id}");
+    }
+    let reply = api.raw("PUT", &offer("chart"), &ada.headers(), b"").await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    let expected = [("chart", true, true), ("hello", true, true)];
+    assert_eq!(offers(&api.get(&bob, &list).await), expected);
+
+    // An offer of a plugin no longer installed is hidden, refused, and still withdrawn by id.
+    api.sql(&format!(
+        "INSERT INTO workspace_plugins (workspace_id, plugin_id, created_at)
+         VALUES ('{ws}', 'gone', 1)"
+    ))
+    .await;
+    assert_eq!(offers(&api.get(&ada, &list).await).len(), 2);
+    let path = format!("{}/me", offer("gone"));
+    let reply = api.send("PUT", &path, &bob.headers(), body).await;
+    assert_eq!((reply.status, reply.code()), (404, "not_found"));
+    let reply = api.raw("DELETE", &offer("gone"), &ada.headers(), b"").await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+
+    // A member who leaves takes their choices along.
+    let path = format!("/workspaces/{ws}/members/{OTHER}");
+    let reply = api.raw("DELETE", &path, &ada.headers(), b"").await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    let left = api
+        .number(&format!(
+            "SELECT count(*) FROM member_plugins WHERE user_id = '{OTHER}'"
+        ))
+        .await;
+    assert_eq!(left, 0);
+
+    let reply = api.raw("GET", &list, &[], b"").await;
+    assert_eq!((reply.status, reply.code()), (401, "unauthenticated"));
+}
