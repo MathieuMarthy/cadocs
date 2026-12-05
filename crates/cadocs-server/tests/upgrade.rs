@@ -190,4 +190,16 @@ async fn check(release: &str) {
         )
         .await;
     assert_eq!(reply.status, 201, "{release}: {reply:?}");
+    // Tables of later stages too: a user plugin choice.
+    let reply = api
+        .send(
+            "PUT",
+            "/me/plugins/night",
+            &bob.headers(),
+            json!({ "enabled": true }),
+        )
+        .await;
+    assert_eq!(reply.status, 204, "{release}: {reply:?}");
+    let reply = get(&api, release, &bob, "/me/plugins").await;
+    assert_eq!(reply.body["plugins"][0]["enabled"], true, "{release}");
 }

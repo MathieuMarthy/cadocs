@@ -929,6 +929,34 @@ impl AccountStore for SqliteStore {
         Ok(())
     }
 
+    async fn user_plugins(&self, user_id: &str) -> Result<Vec<(String, bool)>, StoreError> {
+        Ok(
+            sqlx::query_as("SELECT plugin_id, enabled FROM user_plugins WHERE user_id = ?1")
+                .bind(user_id)
+                .fetch_all(&self.reader)
+                .await?,
+        )
+    }
+
+    async fn set_user_plugin(
+        &self,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+    ) -> Result<(), StoreError> {
+        sqlx::query(
+            "INSERT INTO user_plugins (user_id, plugin_id, enabled, updated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (user_id, plugin_id) DO UPDATE SET enabled = ?3, updated_at = ?4",
+        )
+        .bind(user_id)
+        .bind(plugin_id)
+        .bind(enabled)
+        .bind(now_ms())
+        .execute(&self.writer)
+        .await?;
+        Ok(())
+    }
+
     async fn email_2fa_users(&self) -> Result<u64, StoreError> {
         let count: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM users WHERE email_2fa = 1 AND disabled_at IS NULL",

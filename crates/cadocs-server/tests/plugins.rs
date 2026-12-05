@@ -116,6 +116,12 @@ async fn the_admin_list_shows_the_serving_version_of_each_valid_plugin() {
                 "enabled_by_default": false, "builtin": true,
                 "js": "/plugins/hello/1.0.0/index.js", "css": null,
             },
+            {
+                "id": "night", "version": "1.0.0", "family": "user",
+                "name": { "en": "Night", "fr": "Nuit" }, "kinds": [],
+                "enabled_by_default": false, "builtin": true,
+                "js": null, "css": "/plugins/night/1.0.0/theme.css",
+            },
         ]})
     );
     assert_eq!(reply.header("cache-control"), Some("no-store"));
@@ -208,4 +214,86 @@ async fn every_refused_file_is_a_404() {
         assert_eq!(reply.status, 404, "{path}");
         assert_ne!(reply.bytes, b"secret", "{path}");
     }
+}
+
+fn choices(reply: &common::Reply) -> Vec<(&str, bool)> {
+    assert_eq!(reply.status, 200, "{reply:?}");
+    reply.body["plugins"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (
+                one["id"].as_str().unwrap(),
+                one["enabled"].as_bool().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn each_user_enables_their_user_plugins_from_the_defaults() {
+    let (api, admin) = library().await;
+    let user = api.add_and_login(OTHER, "bob@example.org").await;
+    let reply = api.get(&user, "/me/plugins").await;
+    assert_eq!(
+        reply.body["plugins"][0],
+        json!({
+            "id": "dark", "version": "1.10.0", "family": "user",
+            "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
+            "enabled_by_default": true, "builtin": false,
+            "js": null, "css": "/plugins/dark/1.10.0/theme.css", "enabled": true,
+        })
+    );
+    // Content plugins are not listed here.
+    assert_eq!(choices(&reply), [("dark", true), ("night", false)]);
+
+    // Users and instance admins alike choose for themselves only.
+    for (by, id, enabled) in [
+        (&user, "dark", false),
+        (&user, "night", true),
+        (&admin, "night", true),
+    ] {
+        let path = format!("/me/plugins/{id}");
+        let reply = api
+            .send("PUT", &path, &by.headers(), json!({ "enabled": enabled }))
+            .await;
+        assert_eq!(reply.status, 204, "{reply:?}");
+    }
+    let reply = api.get(&user, "/me/plugins").await;
+    assert_eq!(choices(&reply), [("dark", false), ("night", true)]);
+    let reply = api.get(&admin, "/me/plugins").await;
+    assert_eq!(choices(&reply), [("dark", true), ("night", true)]);
+    // Choosing again replaces the choice.
+    let reply = api
+        .send(
+            "PUT",
+            "/me/plugins/dark",
+            &user.headers(),
+            json!({ "enabled": true }),
+        )
+        .await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    let reply = api.get(&user, "/me/plugins").await;
+    assert_eq!(choices(&reply), [("dark", true), ("night", true)]);
+
+    // A content plugin, a skipped manifest and an unknown id are not user plugins.
+    for id in ["hello", "broken", "missing", "Dark"] {
+        let path = format!("/me/plugins/{id}");
+        let reply = api
+            .send("PUT", &path, &user.headers(), json!({ "enabled": true }))
+            .await;
+        assert_eq!((reply.status, reply.code()), (404, "not_found"), "{id}");
+    }
+    let reply = api
+        .send("PUT", "/me/plugins/dark", &user.headers(), json!({}))
+        .await;
+    assert_eq!(reply.status, 400, "{reply:?}");
+
+    let reply = api.raw("GET", "/me/plugins", &[], b"").await;
+    assert_eq!((reply.status, reply.code()), (401, "unauthenticated"));
+    let reply = api
+        .send("PUT", "/me/plugins/dark", &[], json!({ "enabled": true }))
+        .await;
+    assert_eq!((reply.status, reply.code()), (401, "unauthenticated"));
 }

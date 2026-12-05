@@ -1039,6 +1039,21 @@ impl AccountStore for FlakyStore {
         self.inner.email_2fa_users().await
     }
 
+    async fn user_plugins(&self, user_id: &str) -> Result<Vec<(String, bool)>, StoreError> {
+        self.inner.user_plugins(user_id).await
+    }
+
+    async fn set_user_plugin(
+        &self,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+    ) -> Result<(), StoreError> {
+        self.inner
+            .set_user_plugin(user_id, plugin_id, enabled)
+            .await
+    }
+
     async fn start_totp(
         &self,
         user_id: &str,
