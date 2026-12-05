@@ -28,6 +28,7 @@ where
             patch(update_user).delete(delete_user),
         )
         .route("/admin/users/{user}/password-reset", post(create_reset))
+        .route("/admin/plugins", get(list_plugins))
         // The last layer runs first: the session has to be there for the role check.
         .route_layer(from_fn(require_instance_admin))
         .route_layer(from_fn_with_state(state.clone(), session::require::<S, A>))
@@ -48,6 +49,11 @@ async fn require_instance_admin(
         .headers_mut()
         .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
+}
+
+/// Both families, in their serving version (ADR 0034).
+async fn list_plugins<S, A>(State(state): State<AppState<S, A>>) -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "plugins": state.plugins.plugins().collect::<Vec<_>>() }))
 }
 
 #[derive(Serialize)]

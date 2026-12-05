@@ -10,6 +10,7 @@ pub mod data_dir;
 pub mod memory;
 pub mod oidc;
 pub mod password;
+pub mod plugins;
 pub mod privileges;
 pub mod public;
 pub mod rate_limit;
@@ -97,6 +98,8 @@ pub struct AppState<S, A> {
     pub people_searches: Arc<AccountLimiter>,
     /// The space exports, running or waiting to be downloaded.
     pub exports: Arc<api::exports::Exports>,
+    /// The plugin library, read at start and set after `new` like `mail`: empty by default.
+    pub plugins: Arc<plugins::Library>,
     /// Each socket task holds a receiver, so shutdown can wait for them.
     sockets: watch::Sender<()>,
     /// Wakes the recheck of every socket.
@@ -129,6 +132,7 @@ impl<S, A> Clone for AppState<S, A> {
             comment_writes: self.comment_writes.clone(),
             people_searches: self.people_searches.clone(),
             exports: self.exports.clone(),
+            plugins: self.plugins.clone(),
             sockets: self.sockets.clone(),
             access: self.access.clone(),
         }
@@ -193,6 +197,7 @@ impl<S, A> AppState<S, A> {
                 api::invitations::SEARCH_REFILL,
             )),
             exports: Arc::default(),
+            plugins: Arc::default(),
             sockets: watch::Sender::new(()),
             access: Arc::default(),
         }
@@ -294,6 +299,10 @@ where
             get(ws::upgrade_events::<S, A>)
                 .route_layer(from_fn_with_state(state.clone(), session::require::<S, A>))
                 .route_layer(from_fn_with_state(state.http.clone(), api::check_origin)),
+        )
+        .route(
+            "/plugins/{id}/{version}/{*path}",
+            get(plugins::serve::<S, A>),
         )
         .nest("/api/v1", api::router(&state))
         .route("/api/v1/", any(api::not_found))

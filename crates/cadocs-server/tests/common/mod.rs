@@ -12,6 +12,7 @@ use cadocs_files::{FileStore, LocalFileStore};
 use cadocs_jobs::JobQueue;
 use cadocs_mail::{Outbox, SmtpMailer};
 use cadocs_server::config::Config;
+use cadocs_server::plugins::Library;
 use cadocs_server::{AppState, serve, start_jobs};
 use cadocs_store::SqliteStore;
 use rust_embed::Embed;
@@ -31,6 +32,11 @@ pub const PASSWORD: &str = "correct horse battery";
 #[derive(Embed)]
 #[folder = "tests/fixtures"]
 pub struct Fixtures;
+
+/// Stands for the plugins built into the binary.
+#[derive(Embed)]
+#[folder = "tests/builtin-plugins"]
+pub struct BuiltinFixtures;
 
 pub struct Api {
     pub addr: std::net::SocketAddr,
@@ -167,6 +173,9 @@ async fn start_custom_in(
     state.workspace_creation = config.workspace_creation;
     state.registration = config.registration;
     state.oidc = config.oidc.into();
+    state.plugins = Arc::new(Library::load::<BuiltinFixtures>(
+        &dir.path().join("plugins"),
+    ));
     // As `main` does it, without the check of the relay at start.
     if let Some(smtp) = config.mail {
         state.mail = Some(Outbox::start(Arc::new(SmtpMailer::new(smtp).unwrap())));

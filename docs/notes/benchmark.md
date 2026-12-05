@@ -34,6 +34,7 @@ Idle RSS against the commit before, three runs each unless stated. Binary sizes 
 | 20c, 20d | no lasting change | | Compression saves disk (snapshots 3.3 times smaller, `cadocs.db` 30 %), the budget bounds RAM |
 | 28, mail relay | +0.5 MB mail off, +1.3 MB with a relay | 10.78 → 12.48 MB | `lettre` and rustls; the start check reads the system roots |
 | 29, outbox | none measurable | +65 KB | One task and an empty channel |
+| 84, plugin library | none measurable (KiB, three runs side by side: before 12916 to 13644, after 12904 to 13412, after with two plugins 13160 to 13404) | +101 KB | `plugins.rs`; a manifest kept is a few hundred bytes, files are read when served |
 
 ## Measures
 

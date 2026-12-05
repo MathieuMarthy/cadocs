@@ -1,0 +1,9 @@
+{
+  "id": "hello",
+  "version": "1.0.0",
+  "family": "content",
+  "api": 1,
+  "name": { "en": "Hello", "fr": "Bonjour" },
+  "js": "index.js",
+  "kinds": ["greeting"]
+}
