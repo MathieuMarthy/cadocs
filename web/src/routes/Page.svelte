@@ -22,6 +22,8 @@
   import { describe } from "../lib/form.svelte";
   import { acquireNav, canEdit, lastWorkspace, type Nav, type PageView } from "../lib/nav.svelte";
   import { notify } from "../lib/notice.svelte";
+  import { labelOf, registered, runPlugin, type PageAction } from "../lib/plugins.svelte";
+  import { inText, isMac, matches } from "../lib/shortcuts";
   import { app, sessionEnded } from "../lib/session.svelte";
   import Message from "./Message.svelte";
   import { type Key, t } from "../lib/i18n";
@@ -134,6 +136,11 @@
       { icon: "download", label: t("page.export"), href: exportUrl(id, false) },
       { icon: "download", label: t("page.exportAll"), href: exportUrl(id, true) },
       { icon: "printer", label: t("page.print"), select: () => print() },
+      ...registered.actions.map((action: PageAction) => ({
+        icon: action.extension ? ("download" as const) : ("ellipsis" as const),
+        label: labelOf(action.label),
+        select: () => void runPlugin(action, pluginPage()),
+      })),
     ];
     const page = row;
     const held = nav;
@@ -153,6 +160,23 @@
       });
     }
     return items;
+  });
+
+  /** The page as plugins get it. */
+  const pluginPage = () => ({ id, title: shownTitle, doc: page?.json() ?? null });
+
+  // Plugin shortcuts hold while a page is open, after the editor's and the shell's own.
+  $effect(() => {
+    const mac = isMac(navigator.platform);
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
+      const shortcut = registered.shortcuts.find((item) => matches(event, item.keys, mac));
+      if (!shortcut || (!shortcut.keys.startsWith("Mod-") && inText(event.target))) return;
+      event.preventDefault();
+      void runPlugin(shortcut, pluginPage());
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
   });
 
   async function saveTemplate() {

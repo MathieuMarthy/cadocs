@@ -105,19 +105,19 @@ async fn the_admin_list_shows_the_serving_version_of_each_valid_plugin() {
         reply.body,
         json!({ "plugins": [
             {
-                "id": "dark", "version": "1.10.0", "family": "user",
+                "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
                 "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
                 "enabled_by_default": true, "builtin": false,
                 "js": null, "css": "/plugins/dark/1.10.0/theme.css",
             },
             {
-                "id": "hello", "version": "1.0.0", "family": "content",
+                "id": "hello", "version": "1.0.0", "family": "content", "api": 1,
                 "name": { "en": "Hello", "fr": "Bonjour" }, "kinds": ["greeting"],
                 "enabled_by_default": false, "builtin": true,
                 "js": "/plugins/hello/1.0.0/index.js", "css": null,
             },
             {
-                "id": "night", "version": "1.0.0", "family": "user",
+                "id": "night", "version": "1.0.0", "family": "user", "api": 1,
                 "name": { "en": "Night", "fr": "Nuit" }, "kinds": [],
                 "enabled_by_default": false, "builtin": true,
                 "js": null, "css": "/plugins/night/1.0.0/theme.css",
@@ -239,7 +239,7 @@ async fn each_user_enables_their_user_plugins_from_the_defaults() {
     assert_eq!(
         reply.body["plugins"][0],
         json!({
-            "id": "dark", "version": "1.10.0", "family": "user",
+            "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
             "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
             "enabled_by_default": true, "builtin": false,
             "js": null, "css": "/plugins/dark/1.10.0/theme.css", "enabled": true,
@@ -342,7 +342,7 @@ async fn a_workspace_offers_content_plugins_that_each_member_enables() {
     assert_eq!(
         reply.body["plugins"][0],
         json!({
-            "id": "chart", "version": "2.0.0", "family": "content",
+            "id": "chart", "version": "2.0.0", "family": "content", "api": 1,
             "name": { "en": "Chart", "fr": "Graphique" }, "kinds": ["chart", "graph"],
             "enabled_by_default": true, "builtin": false,
             "js": "/plugins/chart/2.0.0/index.js", "css": null,

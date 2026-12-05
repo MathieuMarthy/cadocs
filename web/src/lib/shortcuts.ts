@@ -91,3 +91,17 @@ export function inText(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
+
+const MODIFIERS = ["Mod", "Alt", "Shift"];
+
+/**
+ * One key press written one way: modifiers in a fixed order, the key lowercased as `matches`
+ * reads it. `null` for what `matches` cannot read, such as `Ctrl` or two presses.
+ */
+export function pressOf(keys: string): string | null {
+  const parts = keys.split("-");
+  const key = parts.pop()?.toLowerCase();
+  if (!key || /\s/.test(key) || new Set(parts).size !== parts.length) return null;
+  if (parts.some((part) => !MODIFIERS.includes(part))) return null;
+  return [...MODIFIERS.filter((name) => parts.includes(name)), key].join("-");
+}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { keyNames, matches, shortcuts } from "../src/lib/shortcuts.ts";
+import { keyNames, matches, pressOf, shortcuts } from "../src/lib/shortcuts.ts";
 
 const press = (key: string, extra: Partial<KeyboardEvent> = {}) => ({
   key,
@@ -43,4 +43,13 @@ test("⌥ on a Mac falls back to the key's place, AltGr on Windows does not", ()
 test("every shortcut has its own keys", () => {
   const all = shortcuts.flatMap((group) => group.items.flatMap((item) => item.keys));
   assert.equal(new Set(all).size, all.length);
+});
+
+test("a plugin's key press is written one way, and only with modifiers matches reads", () => {
+  assert.equal(pressOf("Shift-Mod-Y"), "Mod-Shift-y");
+  assert.equal(pressOf("Alt-Mod-n"), "Mod-Alt-n");
+  assert.equal(pressOf("?"), "?");
+  for (const keys of ["Ctrl-k", "Cmd-k", "Mod-Mod-k", "Mod-", "", "Mod-k j"]) {
+    assert.equal(pressOf(keys), null, keys);
+  }
 });

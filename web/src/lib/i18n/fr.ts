@@ -591,6 +591,8 @@ export const fr: Catalogue = {
   "shortcuts.outdent": "désindenter",
   "shortcuts.leaveCode": "quitter un bloc de code vers le contrôle suivant",
 
+  "plugins.failed": "le plugin {name} a rencontré une erreur",
+
   "news.title": "nouveautés de {version}",
   "news.close": "fermer",
   "news.features": "fonctionnalités",

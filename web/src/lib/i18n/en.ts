@@ -562,6 +562,8 @@ export const en = {
   "shortcuts.outdent": "outdent",
   "shortcuts.leaveCode": "leave a code block for the next control",
 
+  "plugins.failed": "the plugin {name} ran into an error",
+
   "news.title": "what's new in {version}",
   "news.close": "close",
   "news.features": "features",

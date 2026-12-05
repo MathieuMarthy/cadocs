@@ -232,6 +232,8 @@ export function openPage(page: string, elements: Elements, options: Options, cal
 
   return {
     comments,
+    /** The document loaded in the tab, as ProseMirror JSON, for plugins. */
+    json: () => editor.getJSON(),
     setEditable(value: boolean) {
       editable = value;
       applyMode();

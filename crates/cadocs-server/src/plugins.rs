@@ -89,6 +89,8 @@ pub struct Plugin {
     pub id: String,
     pub version: String,
     pub family: Family,
+    /// The plugin API version it was written for, which the web loader checks again.
+    pub api: u32,
     pub name: Name,
     pub kinds: Vec<String>,
     pub enabled_by_default: bool,
@@ -354,6 +356,7 @@ fn check(
         id: manifest.id,
         version: manifest.version,
         family: manifest.family,
+        api: manifest.api,
         name: manifest.name,
         kinds,
         enabled_by_default: manifest.enabled_by_default,

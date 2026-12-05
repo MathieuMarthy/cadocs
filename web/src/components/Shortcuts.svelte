@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { t } from "../lib/i18n";
+  import { labelOf, registered } from "../lib/plugins.svelte";
   import { isMac, keyNames, shortcuts } from "../lib/shortcuts";
   import IconButton from "./IconButton.svelte";
 
@@ -34,6 +35,15 @@
             </td>
           </tr>
         {/each}
+        <!-- Plugin shortcuts hold while a page is open, so they go with the editor's. -->
+        {#if group.name === "shortcuts.inEditor"}
+          {#each registered.shortcuts as item (item.keys)}
+            <tr>
+              <th>{labelOf(item.label)}</th>
+              <td>{#each keyNames(item.keys, mac) as name, at (at)}<kbd>{name}</kbd>{/each}</td>
+            </tr>
+          {/each}
+        {/if}
       </tbody>
     </table>
   {/each}
