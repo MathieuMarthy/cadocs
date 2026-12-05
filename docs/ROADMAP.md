@@ -62,6 +62,27 @@ Exit criteria met: each step's change has its tests in `COVERAGE.md`, the new ro
 
 Step 82's review found one fault, fixed there: with no relay an account could take a free address unproven and join, by id, the invitations later made for it. An invitation now names only an account that proved the address. Still left open, each in its note: a passkey login tells whether a credential id exists, the people search's limiter answers before its role check, and the smaller items listed in `docs/notes/` (none loses data or reaches past a permission).
 
+## Plugins
+
+Purpose: plugins from an operator library (ADR 0016), released on their own before the rest of V2. Content plugins are offered per workspace, user plugins such as themes and client-side exports are enabled per user, built-in plugins are embedded in the binary. The MVP already holds the safety net, the editor registry (`web/src/editor/registry.ts`), the `plugin` envelope node (`web/src/editor/blocks.ts`, `Block::Plugin` in `cadocs-content`) and the permission rows ([PERMISSIONS.md](PERMISSIONS.md)).
+
+- [ ] Step 83: specification, docs only. A new ADR on the manifest (id, version, family `content` or `user`, JS and CSS entry files, the `kind`s of a content plugin, enabled by default, name in English and French, the plugin API version it needs), on which version serves when several are installed, and on the public JS API (register a block with its node view, slash item and initial `data` and `text`; a CSS theme; an export, a button, a shortcut). Done when the ADR is accepted and the routes and tables are written in `API.md` and `DATA_MODEL.md`.
+- [ ] Step 84: the library on the server. Read `data/plugins/<id>/<version>/` and the built-in plugins at startup, validate manifests, serve plugin files under `/plugins/` (no path traversal, content types, cache headers, CSP still `'self'`), and an instance admin route that lists installed plugins. Done when invalid manifests and traversal are tested and the idle RSS is reported.
+- [ ] Step 85: user plugins on the server. `user_plugins` table and migration, routes to list them and to enable or disable one for oneself, enabled by default honoured. Done when the permission matrix covers the routes and the upgrade test is green.
+- [ ] Step 86: content plugins on the server. `workspace_plugins` table: a workspace admin offers an installed content plugin, each member enables it for inserting. A workspace event tells open clients of a change. Done when the permission matrix covers the routes and the event is tested.
+- [ ] Step 87: the web loader and public API. User plugins load at boot (CSS as a `<link>`, JS through `import()`), the API version is checked, and a plugin that throws breaks neither the app nor the editor. Done when browser tests cover a failing plugin.
+- [ ] Step 88: content blocks in the editor. The `plugin` node view hands over to the plugin of its `kind`, loaded for every reader as long as the workspace offers it; the slash menu lists only the plugins the member enabled. Read-only pages, revisions and their diff, copies and duplicates, and the fallback once a plugin is no longer offered all work. Done when an end-to-end test shows a block stays intact after its plugin is withdrawn.
+- [ ] Step 89: screens. Installed plugins in the instance admin, offered plugins in the workspace settings, enabled plugins in the user settings, strings in English and French. Done when an end-to-end test walks the whole flow.
+- [ ] Step 90: built-in plugins and the authoring guide. A CSS-only theme, a client-side export and a small example content block, which also serves as the test fixture. `docs/PLUGINS.md` and the what's new entries. Done when the binary stays under 30 MB and the idle RSS is reported.
+- [ ] Step 91: exit review. Security of the file serving, of `data` and of public pages (no plugin code runs there), the RSS thresholds, `COVERAGE.md`.
+
+Exit criteria:
+
+- [ ] No plugin, withdrawn, missing or failing, can delete content or break the editor, with a test for each case.
+- [ ] Public pages, exports and search run no plugin code and show the block's `text`.
+- [ ] The plugin routes are in the permission matrix over REST.
+- [ ] The binary stays under 30 MB and the MVP RSS thresholds hold.
+
 ## V2
 
 Purpose: larger deployments and finer control.
@@ -74,9 +95,36 @@ Scope:
 - Public API tokens and webhooks
 - An MCP server on those tokens, so that an assistant such as Claude reads, searches and writes pages with a person's permissions, where the team sees and edits them (asked after V1.1). cadocs runs no model itself, so AI features stay out of scope
 - Page labels
-- Plugins from an operator library (ADR 0016): content plugins offered per workspace, user plugins such as themes and client-side exports enabled per user, built-in plugins embedded in the binary
 - Embeds through iframes, with an allow-list that fits the CSP
 - Attachment text extraction for search, if memory allows
+
+The PostgreSQL store comes last, so that every table of the stage is written once before it has two implementations.
+
+- [ ] Step 92: page labels. `page_labels`, labels on a page, a filter in the tree and in search.
+- [ ] Step 93: audit log, storage. `audit_log` table, entries written by the sensitive handlers, purge by a job.
+- [ ] Step 94: audit log, screen. The instance admin view with its filters.
+- [ ] Step 95: page restrictions, rules. Model, store and the rules of `cadocs-core` (ADR 0009: a restriction only narrows access).
+- [ ] Step 96: page restrictions, reading paths. Tree, search, WebSocket, and sockets closed through `access_changed`.
+- [ ] Step 97: page restrictions, the rest. Exports, public shares, backlinks, notifications, and the screen.
+- [ ] Step 98: API tokens. `api_tokens`, creation, scope, revocation, REST authentication.
+- [ ] Step 99: webhooks. `webhooks` table, signed payloads, delivery by a job with retries, the screen.
+- [ ] Step 100: MCP server on API tokens: read, search and write pages with the person's permissions.
+- [ ] Step 101: embeds through iframes with an allow-list that fits the CSP, likely as a built-in content plugin.
+- [ ] Step 102: attachment text extraction. Measure the memory first, and go further only if the thresholds hold.
+- [ ] Step 103: PostgreSQL, the store abstraction, with no change of behaviour on SQLite.
+- [ ] Step 104: PostgreSQL, the implementation, passing the same test suite.
+- [ ] Step 105: migration from SQLite to PostgreSQL, a tool, its documentation and its test.
+- [ ] Step 106: exit review. RSS thresholds on SQLite, permission matrix, security.
+
+Left open by earlier stages, to place among the steps above:
+
+- OIDC checked by hand against two real providers (the open exit criterion of V1).
+- OIDC beyond RS256 and for accounts with no password.
+- Keyboard moves in the tree.
+- A passkey login tells whether a credential id exists.
+- The people search's limiter answers before its role check.
+
+Steps 95 to 97 and 103 to 105 may be cut further once their specification is written.
 
 Exit criteria:
 

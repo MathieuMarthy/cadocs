@@ -23,7 +23,7 @@ Paths are short: `server/auth.rs` is `crates/cadocs-server/tests/auth.rs`, `e2e/
 | Own account: deletion, passkeys (V1.2) | | `server/auth.rs` and `server/admin.rs` (deletion needs the password or a fresh session, never the admin routes), `server/passkeys.rs` `registering_needs_the_password`, `an_account_with_no_password_needs_a_fresh_session`, `passkeys_are_renamed_and_removed_by_their_owner_only` (another account's passkey is `404`) |
 | Invitations by id, people search (V1.2) | `workspace_matrix` (find accounts to invite) | `server/pending_invitations.rs` `an_admin_finds_accounts_to_invite_by_name_or_address` (a member `403`, a stranger `404`), `only_the_account_that_held_the_address_when_invited_sees_the_invitation` (another account's id is `404`) |
 
-Plugins have no route before V2: their rows are tested in the rules only, and their REST rows come with their routes. Public shares (step 45), backlinks (step 40) and templates (step 51) have their rows in `each_space_action_follows_the_matrix_over_rest` and `a_trashed_space_denies_everything_but_its_restoration` (step 55), and `server/shares.rs` `readers_and_strangers_cannot_manage_shares` covers the `403` and `404` of revoking.
+Plugins have no route before the Plugins stage: their rows are tested in the rules only, and their REST rows come with their routes. Public shares (step 45), backlinks (step 40) and templates (step 51) have their rows in `each_space_action_follows_the_matrix_over_rest` and `a_trashed_space_denies_everything_but_its_restoration` (step 55), and `server/shares.rs` `readers_and_strangers_cannot_manage_shares` covers the `403` and `404` of revoking.
 
 ## MVP scope
 

@@ -526,4 +526,5 @@ Specified when their stage starts, following the same conventions.
 | Stage | Tables |
 | --- | --- |
 | V1 | (`templates`, `notifications` and `page_links` are below) |
-| V2 | `page_labels`, `audit_log`, `api_tokens`, `webhooks`, `workspace_plugins` (content plugins offered, and enabled per member), `user_plugins` (user plugins, per user for the whole instance) (ADR 0016) |
+| Plugins | `workspace_plugins` (content plugins offered, and enabled per member), `user_plugins` (user plugins, per user for the whole instance) (ADR 0016) |
+| V2 | `page_labels`, `audit_log`, `api_tokens`, `webhooks` |
