@@ -1,14 +1,16 @@
 // The plugin loader (step 87, ADR 0034): user plugins load at boot, and a plugin that fails, at
 // import, in its entry function, in a call the API refuses or in `run`, breaks neither the app nor
-// the editor. The `errors` fixture fails a test on any uncaught error, so each failure is caught.
+// the editor. Content plugins draw their blocks while the workspace offers them (step 88). The
+// `errors` fixture fails a test on any uncaught error, so each failure is caught.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
-import { asOwner, test } from "./fixtures.ts";
-import type { TestServer } from "./server.ts";
+import { grant } from "./editing.ts";
+import { asOwner, memberPage, test } from "./fixtures.ts";
+import { TestServer } from "./server.ts";
 
 type Files = Record<string, string>;
 
@@ -71,6 +73,7 @@ async function library(server: TestServer) {
 const token = (page: Page, name: string) =>
   page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name), name);
 const editor = (page: Page) => page.locator("main.page .ProseMirror");
+const commands = (page: Page) => page.getByRole("listbox", { name: "commands" });
 const menu = (page: Page) =>
   page.getByRole("banner").getByRole("button", { name: /^more actions for / });
 
@@ -156,4 +159,187 @@ test("a plugin written for another API version is not loaded", async ({ page, se
   await expect(page.getByRole("menuitem", { name: "print" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "export as text" })).toHaveCount(0);
   expect(await token(page, "--plugin-helper")).toBe("");
+});
+
+/**
+ * Picks the one slash command `query` finds. Content plugins load with the workspace, after the
+ * editor, and the menu reads its list as it is typed: a query typed sooner is typed again.
+ */
+async function insert(page: Page, query: string) {
+  await expect(async () => {
+    await page.keyboard.type(`/${query}`);
+    try {
+      await expect(commands(page).getByRole("option")).toHaveCount(1, { timeout: 1000 });
+    } catch (error) {
+      for (const _ of `/${query}`) await page.keyboard.press("Backspace");
+      throw error;
+    }
+  }).toPass();
+  await page.keyboard.press("Enter");
+  await expect(commands(page)).toHaveCount(0);
+}
+
+/**
+ * Puts the caret at the start or end of the paragraph showing `text`, and types. After a block
+ * was selected, ProseMirror reads the click's caret a moment later: a key pressed sooner would
+ * act on the block.
+ */
+async function typeAt(page: Page, text: string, key: "Home" | "End", typed = "") {
+  await editor(page).locator("p", { hasText: text }).click();
+  await expect(editor(page)).not.toHaveClass(/ProseMirror-hideselection/);
+  await page.keyboard.press(key);
+  await page.keyboard.type(typed);
+}
+
+/** Two content plugins: a counter whose view writes, and one whose view throws. */
+async function contentLibrary(server: TestServer) {
+  install(server, "counter", { family: "content", js: "index.js", kinds: ["clicks"], enabled_by_default: true }, {
+    "index.js": `export default function (cadocs) {
+      cadocs.block({
+        kind: "clicks",
+        label: ${label("click counter")},
+        keywords: ["tally"],
+        create: () => ({ data: { n: 0 }, text: "0 clicks" }),
+        view({ dom, data, editable, set }) {
+          let n = data.n;
+          const button = document.createElement("button");
+          const draw = () => (button.textContent = "count: " + n);
+          draw();
+          button.disabled = !editable;
+          button.onclick = () => set({ n: n + 1 }, n + 1 + " clicks");
+          dom.append(button);
+          return { update(next) { n = next.n; draw(); } };
+        },
+      });
+    }`,
+  });
+  install(server, "faulty", { family: "content", js: "index.js", kinds: ["oops"], enabled_by_default: true }, {
+    "index.js": `export default function (cadocs) {
+      cadocs.block({
+        kind: "oops",
+        label: ${label("faulty block")},
+        create: () => ({ data: null, text: "faulty fallback" }),
+        view() { throw new Error("view on purpose"); },
+      });
+    }`,
+  });
+  // Its view brings old data up to date at once, with `set`.
+  install(server, "migrate", { family: "content", js: "index.js", kinds: ["old"], enabled_by_default: true }, {
+    "index.js": `export default function (cadocs) {
+      cadocs.block({
+        kind: "old",
+        label: ${label("migrated block")},
+        create: () => ({ data: { v: 1 }, text: "v1" }),
+        view({ dom, data, editable, set }) {
+          dom.textContent = "version " + data.v;
+          if (editable && data.v === 1) set({ v: 2 }, "v2");
+          return { update(next) { dom.textContent = "version " + next.v; } };
+        },
+      });
+    }`,
+  });
+  await server.restart();
+  const { workspaceId } = await server.session();
+  for (const id of ["counter", "faulty", "migrate"]) await server.call("PUT", `/workspaces/${workspaceId}/plugins/${id}`);
+  return workspaceId;
+}
+
+/** A revision a second after typing stops, so the history shows the blocks soon. */
+const quickRevisions = test.extend({
+  server: async ({}, use) => {
+    const server = await TestServer.start({ CADOCS_REVISION_PAUSE_SECS: "1", CADOCS_REVISION_MAX_SECS: "60" });
+    await use(server);
+    await server.dispose();
+  },
+});
+
+quickRevisions("a content block shows while offered, and stays intact once withdrawn", async ({ page, server, browser }) => {
+  const workspace = await contentLibrary(server);
+  const id = await server.page("blocks");
+  await asOwner(page, server);
+  await page.goto(`${server.url}/?page=${id}`);
+
+  // Inserted from the slash menu on the empty line, then written by its own view.
+  await editor(page).click();
+  await page.keyboard.type("first");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("last");
+  await editor(page).locator("p").nth(1).click();
+  await insert(page, "click");
+  const counter = editor(page).getByRole("button", { name: /^count: / });
+  await expect(counter).toHaveText("count: 0");
+  await counter.click();
+  await counter.click();
+  await expect(counter).toHaveText("count: 2");
+
+  // A view that throws shows the block's text, and the editor still works.
+  await typeAt(page, "last", "Home");
+  await insert(page, "faulty");
+  await expect(editor(page).locator(".plugin-fallback")).toHaveText("faulty fallback");
+  await typeAt(page, "last", "End", " line");
+  await expect(editor(page)).toContainText("last line");
+
+  // A `set` made while the view is made reaches the stored document.
+  await typeAt(page, "first", "End");
+  await page.keyboard.press("Enter");
+  await insert(page, "migrated");
+  await expect(editor(page).getByText("version 2")).toBeVisible();
+
+  // A revision shows the view, read-only.
+  await expect(async () => {
+    const { items } = await server.call("GET", `/pages/${id}/revisions`);
+    expect(items.length).toBeGreaterThan(0);
+    const latest = await server.call("GET", `/pages/${id}/revisions/${items[0].number}`);
+    expect(latest.html).toContain("last line");
+    expect(latest.html).toContain(`data-plugin-data="{&quot;v&quot;:2}">v2</div>`);
+  }).toPass({ timeout: 20_000 });
+  await page.goto(`${server.url}/?page=${id}&history`);
+  const revision = page.locator(".revision-content");
+  await expect(revision.getByRole("button", { name: "count: 2" })).toBeDisabled();
+  await expect(revision.locator(".plugin-fallback")).toHaveText("faulty fallback");
+
+  // A reader sees it, read-only.
+  const member = await server.addMember("grace@example.org");
+  await grant(server, member, "viewer");
+  const reader = await memberPage(browser, server, member);
+  await reader.goto(`${server.url}/?page=${id}`);
+  await expect(editor(reader).getByRole("button", { name: "count: 2" })).toBeDisabled();
+
+  // A duplicate carries the block.
+  const copy = await server.call("POST", `/pages/${id}/duplicate`, {});
+  await page.goto(`${server.url}/?page=${copy.id}`);
+  await expect(editor(page).getByRole("button", { name: "count: 2" })).toBeEnabled();
+
+  // Withdrawn: open tabs show the text at once, without a reload.
+  await server.call("DELETE", `/workspaces/${workspace}/plugins/counter`);
+  await expect(editor(page).locator(".plugin-fallback").first()).toHaveText("2 clicks");
+  await expect(editor(reader).locator(".plugin-fallback").first()).toHaveText("2 clicks");
+  await typeAt(page, "last line", "End", ", still typing");
+  await expect(editor(page)).toContainText("last line, still typing");
+
+  // Offered again, the block comes back as it was, from what the server kept, even when its
+  // plugin loads after the workspace listed its plugins twice: at start, then once the events
+  // socket opens, here late enough for the first list to be in.
+  await server.call("PUT", `/workspaces/${workspace}/plugins/counter`);
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  await page.routeWebSocket("**/ws/events**", async (socket) => {
+    await wait(700);
+    socket.connectToServer();
+  });
+  await page.route("**/plugins/counter/1.0.0/index.js", async (route) => {
+    await wait(2000);
+    await route.continue();
+  });
+  await page.goto(`${server.url}/?page=${id}`);
+  await expect(editor(page).getByRole("button", { name: "count: 2" })).toBeEnabled();
+
+  // A member who turns it off no longer finds it in the slash menu, but still sees its blocks.
+  await server.call("PUT", `/workspaces/${workspace}/plugins/counter/me`, { enabled: false });
+  await page.reload();
+  await expect(editor(page).getByRole("button", { name: "count: 2" })).toBeVisible();
+  await typeAt(page, "last line", "End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/tally");
+  await expect(commands(page).getByRole("option")).toHaveCount(0);
 });

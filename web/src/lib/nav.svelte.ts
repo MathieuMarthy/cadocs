@@ -8,6 +8,7 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { api, ApiError, type Page, type Workspace } from "./api";
 import { describe } from "./form.svelte";
 import { loadInvitations } from "./invitations.svelte";
+import { loadContentPlugins } from "./plugins.svelte";
 import { refreshSession, sessionEnded } from "./session.svelte";
 
 export interface Space {
@@ -141,7 +142,10 @@ export class Nav {
     if (this.running) return;
     this.running = true;
     // REST does not wait for the socket, which a proxy may never let through.
-    if (!this.spacesLoaded) void this.loadSpaces();
+    if (!this.spacesLoaded) {
+      void this.loadSpaces();
+      void loadContentPlugins(this.workspace.id);
+    }
     this.connect();
   }
 
@@ -238,6 +242,9 @@ export class Nav {
         // The workspace role, which the session carries, may be what changed.
         void refreshSession().catch(() => {});
         break;
+      case "plugins.changed":
+        void loadContentPlugins(this.workspace.id);
+        break;
       case "resync":
         this.notifications += 1;
         void this.reloadAll();
@@ -265,6 +272,7 @@ export class Nav {
 
   async reloadAll() {
     this.reloads += 1;
+    void loadContentPlugins(this.workspace.id);
     await this.loadSpaces();
     for (const space of this.spaces) this.bump(space.id);
     await Promise.all([...this.levels.values()].map((level) => this.loadLevel(level)));

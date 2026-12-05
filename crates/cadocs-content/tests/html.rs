@@ -54,7 +54,7 @@ fn every_node_renders() {
         r##"<nav class="toc" aria-label="table of contents"><ol><li data-depth="0"><a href="#h-01"><span class="toc-number">01</span> Title</a></li><li data-depth="1"><a href="#h-01.1"><span class="toc-number">01.1</span> Lists</a></li><li data-depth="2"><a href="#h-01.1.1"><span class="toc-number">01.1.1</span> Last</a></li></ol></nav>"##,
         r#"<figure class="image"><img src="/api/v1/attachments/0190a0b0-0000-7000-8000-00000000000a" alt="a diagram"></figure>"#,
         r#"<p class="file"><a class="file" href="/api/v1/attachments/0190a0b0-0000-7000-8000-00000000000f" download>report [final].pdf</a></p>"#,
-        r#"<div class="plugin" data-kind="kanban/board">todo, done</div>"#,
+        r#"<div class="plugin" data-kind="kanban/board" data-plugin-data="{&quot;columns&quot;:[&quot;todo&quot;,&quot;done&quot;]}">todo, done</div>"#,
         r#"<h3 id="h-01.1.1"><strong>Last</strong></h3>"#,
     ] {
         assert!(out.contains(part), "missing {part}\nin {out}");
@@ -348,6 +348,28 @@ fn plugin_text_keeps_its_lines() {
         text: "a\nb".into(),
     }]);
     assert_eq!(out, r#"<div class="plugin" data-kind="k">a<br>b</div>"#);
+}
+
+#[test]
+fn plugin_data_reaches_the_app_only() {
+    let block = Block::Plugin {
+        kind: "k".into(),
+        data: Some(r#"{"a":"<\"b"}"#.into()),
+        text: "t".into(),
+    };
+    let document = Document {
+        blocks: vec![block],
+    };
+    // The app's own HTML, which its plugins read in revisions.
+    assert_eq!(
+        to_html(&document, &|_: &str| None),
+        r#"<div class="plugin" data-kind="k" data-plugin-data="{&quot;a&quot;:&quot;&lt;\&quot;b&quot;}">t</div>"#
+    );
+    // Public pages and exports run no plugin: they get the text only.
+    assert_eq!(
+        to_html_with(&document, &|_: &str| None, &Shared),
+        r#"<div class="plugin" data-kind="k">t</div>"#
+    );
 }
 
 #[test]

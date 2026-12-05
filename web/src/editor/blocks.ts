@@ -1,12 +1,14 @@
-// Callouts and the table of contents: block nodes of our own, each drawn by a node view.
+// Callouts, the table of contents and plugin blocks: nodes of our own, each drawn by a node view.
 // Toggles and tables come from TipTap's packages, set up in the registry.
 
 import { type Editor, mergeAttributes, Node } from "@tiptap/core";
 import { Details } from "@tiptap/extension-details";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 
 import { headingNumbers } from "./source";
 import { t } from "../lib/i18n";
+import { showBlock } from "../lib/pluginblocks";
 
 export const CALLOUT_KINDS = ["note", "warning", "danger"] as const;
 export type CalloutKind = (typeof CALLOUT_KINDS)[number];
@@ -226,8 +228,8 @@ export const TableOfContents = Node.create({
 
 /**
  * The envelope of every plugin block (ADR 0016): `kind` names the plugin and block, `data` is the
- * plugin's own JSON, and `text` is what shows when the plugin cannot run. No plugin runs before
- * V2, so the block always shows its `text`, and stays intact.
+ * plugin's own JSON, and `text` is what shows when the plugin cannot run: not registered, not
+ * offered by the workspace, or failing. The block stays intact either way.
  */
 export const PluginBlock = Node.create({
   name: "plugin",
@@ -271,14 +273,41 @@ export const PluginBlock = Node.create({
   },
 
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, editor, getPos }) => {
       const dom = document.createElement("div");
       dom.dataset.type = "plugin";
       dom.dataset.kind = String(node.attrs.kind);
-      dom.className = "plugin-fallback";
       dom.contentEditable = "false";
-      dom.textContent = String(node.attrs.text || node.attrs.kind || t("editor.plugin"));
-      return { dom, ignoreMutation: () => true };
+      const attrs = (node: ProseMirrorNode) => ({
+        kind: String(node.attrs.kind),
+        data: node.attrs.data,
+        text: String(node.attrs.text ?? ""),
+      });
+      let current = node;
+      // The plugin reaches its own block only: `set` rewrites this node's attributes, nothing else.
+      const block = showBlock(dom, attrs(node), editor.isEditable, (data, text) => {
+        const at = getPos();
+        if (typeof at !== "number" || editor.state.doc.nodeAt(at) !== current) return;
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(at, undefined, { ...current.attrs, data, text }));
+      });
+      const stop = followMode(editor, (editable) => block.setEditable(editable));
+      return {
+        dom,
+        update(next) {
+          if (next.type !== current.type) return false;
+          current = next;
+          dom.dataset.kind = String(next.attrs.kind);
+          block.update(attrs(next));
+          return true;
+        },
+        // What the plugin draws is its own: clicks and keys in it are not the editor's.
+        stopEvent: (event) => event.target !== dom && !event.type.startsWith("drag"),
+        ignoreMutation: () => true,
+        destroy() {
+          stop();
+          block.destroy();
+        },
+      };
     };
   },
 });

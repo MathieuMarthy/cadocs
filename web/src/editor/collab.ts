@@ -18,6 +18,7 @@ import { SlashMenu } from "./slash";
 import { bindTitle } from "./title";
 import { Uploads } from "./uploads";
 import { t } from "../lib/i18n";
+import { pluginCommands } from "../lib/plugins.svelte";
 
 const CLOSE_MALFORMED = 1002;
 const CLOSE_TOO_LARGE = 1009;
@@ -66,6 +67,8 @@ interface Callbacks {
   onSelection: (hasText: boolean) => void;
 }
 
+const commands = commandsOf(entries);
+
 export function openPage(page: string, elements: Elements, options: Options, callbacks: Callbacks) {
   const { title, status, presence } = elements;
   // Titles of linked pages are read again for each page, so renames show.
@@ -102,7 +105,7 @@ export function openPage(page: string, elements: Elements, options: Options, cal
     },
     extensions: [
       ...extensionsOf(entries),
-      SlashMenu.configure({ commands: commandsOf(entries) }),
+      SlashMenu.configure({ commands: () => [...commands, ...pluginCommands()] }),
       PagePicker.configure({ workspace: options.workspace }),
       MentionPicker.configure({ workspace: options.workspace }),
       Uploads.configure({ page }),
