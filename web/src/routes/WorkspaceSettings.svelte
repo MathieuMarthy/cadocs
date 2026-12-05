@@ -14,6 +14,7 @@
   import { Form } from "../lib/form.svelte";
   import { acquireNav, collect, type Space } from "../lib/nav.svelte";
   import { notify } from "../lib/notice.svelte";
+  import { type Installed, labelOf, loadContentPlugins } from "../lib/plugins.svelte";
   import {
     languageName,
     managesWorkspace,
@@ -180,6 +181,35 @@
     if (!done) return;
     invitations = (invitations ?? []).filter((item) => item.id !== invitation.id);
     if (invited?.email === invitation.email) invited = null;
+  }
+
+  // Content plugins: an admin gets every installed one and offers them, a member the offered ones.
+  let plugins = $state<Installed[] | null>(null);
+  const pluginForm = new Form();
+
+  async function loadPlugins() {
+    await pluginForm.run(async () => {
+      ({ plugins } = await api<{ plugins: Installed[] }>("GET", `/workspaces/${workspace.id}/plugins`));
+    });
+  }
+
+  $effect(() => {
+    // An admin made member sees fewer, a member made admin more.
+    void workspace.role;
+    untrack(loadPlugins);
+  });
+
+  /** Offers or withdraws, which `plugins.changed` tells open tabs, or sets one's own choice. */
+  async function choosePlugin(path: string, method: string, input: HTMLInputElement, body?: object) {
+    const done = await pluginForm.run(() => api(method, `/workspaces/${workspace.id}/plugins/${path}`, body));
+    if (!done) {
+      input.checked = !input.checked;
+      return;
+    }
+    // Withdrawing drops the members' choices, so the list is read again.
+    await loadPlugins();
+    // The slash menu of this tab follows one's own choice, which no event carries.
+    if (body) void loadContentPlugins(workspace.id);
   }
 
   // Trashed spaces, which only their admins see.
@@ -364,6 +394,51 @@
       {/if}
     </section>
   {/if}
+
+  <section aria-labelledby="plugins-heading">
+    <h2 id="plugins-heading">{t("plugins.title")}</h2>
+    <p class="meta">{t("plugins.workspaceHint")}</p>
+    {#if pluginForm.problem}<p class="problem" role="alert">{pluginForm.problem}</p>{/if}
+    {#if plugins?.length === 0}
+      <p class="meta">{t(manages ? "plugins.noContent" : "plugins.noneOffered")}</p>
+    {/if}
+    <ul class="records">
+      {#each plugins ?? [] as plugin (plugin.id)}
+        {@const name = labelOf(plugin.name)}
+        <li class="record">
+          <div class="record-who">{name} <span>{plugin.id} {plugin.version}</span></div>
+          {#if manages}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={plugin.offered}
+                disabled={pluginForm.busy}
+                aria-label={t("plugins.offerOf", { name })}
+                onchange={(event) =>
+                  void choosePlugin(plugin.id, event.currentTarget.checked ? "PUT" : "DELETE", event.currentTarget)}
+              />
+              <span>{t("plugins.offer")}</span>
+            </label>
+          {/if}
+          {#if plugin.offered}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={plugin.enabled}
+                disabled={pluginForm.busy}
+                aria-label={t("plugins.mineOf", { name })}
+                onchange={(event) =>
+                  void choosePlugin(`${plugin.id}/me`, "PUT", event.currentTarget, {
+                    enabled: event.currentTarget.checked,
+                  })}
+              />
+              <span>{t("plugins.mine")}</span>
+            </label>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </section>
 
   {#if trashed.length > 0 || trashForm.problem}
     <section aria-labelledby="trashed-heading">

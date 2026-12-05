@@ -343,3 +343,93 @@ quickRevisions("a content block shows while offered, and stays intact once withd
   await page.keyboard.type("/tally");
   await expect(commands(page).getByRole("option")).toHaveCount(0);
 });
+
+test("the screens list, offer and enable plugins", async ({ page, server, browser }) => {
+  install(server, "dusk", { css: "theme.css" }, { "theme.css": `:root { --plugin-dusk: loaded; }` });
+  install(server, "counter", { family: "content", js: "index.js", kinds: ["clicks"], enabled_by_default: true }, {
+    "index.js": `export default function (cadocs) {
+      cadocs.block({
+        kind: "clicks",
+        label: ${label("click counter")},
+        create: () => ({ data: { n: 0 }, text: "0 clicks" }),
+        view({ dom }) { dom.textContent = "counter view"; },
+      });
+    }`,
+  });
+  await server.restart();
+  const id = await server.page("plugins");
+  await asOwner(page, server);
+
+  // The instance admin sees both families, with their version.
+  await page.goto(`${server.url}/admin`);
+  const installed = page.getByRole("region", { name: "plugins" });
+  await expect(installed.getByRole("listitem")).toHaveCount(2);
+  await expect(installed.getByRole("listitem").filter({ hasText: "dusk" })).toContainText("1.0.0");
+  await expect(installed.getByRole("listitem").filter({ hasText: "dusk" })).toContainText("user");
+  await expect(installed.getByRole("listitem").filter({ hasText: "counter" })).toContainText("content");
+
+  // A user plugin, off by default, applies once enabled and the app loads again.
+  await page.goto(`${server.url}/account/plugins`);
+  const dusk = page.getByRole("checkbox", { name: "use dusk" });
+  await expect(dusk).not.toBeChecked();
+  await dusk.check();
+  await expect(dusk).toBeChecked();
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "use dusk" })).toBeChecked();
+  expect(await token(page, "--plugin-dusk")).toBe("loaded");
+
+  // Not offered yet: a member sees nothing, the slash menu has no block.
+  const member = await server.addMember("grace@example.org");
+  await grant(server, member, "editor");
+  const other = await memberPage(browser, server, member);
+  await other.goto(`${server.url}/w/tests/settings`);
+  await expect(other.getByRole("region", { name: "plugins" })).toContainText("no content plugin is offered");
+
+  // The workspace admin offers it; it is in their slash menu by default.
+  await page.goto(`${server.url}/w/tests/settings`);
+  const offer = page.getByRole("checkbox", { name: "offer counter" });
+  await expect(offer).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "counter in my slash menu" })).toHaveCount(0);
+  await offer.check();
+  const mine = page.getByRole("checkbox", { name: "counter in my slash menu" });
+  await expect(mine).toBeChecked();
+  await page.goto(`${server.url}/?page=${id}`);
+  await editor(page).click();
+  await page.keyboard.type("intro");
+  await page.keyboard.press("Enter");
+  await insert(page, "click");
+  await expect(editor(page).getByText("counter view")).toBeVisible();
+
+  // A member sees only the offered one and their own choice; turned off, it leaves their menu.
+  await other.reload();
+  await expect(other.getByRole("checkbox", { name: "offer counter" })).toHaveCount(0);
+  await other.getByRole("checkbox", { name: "counter in my slash menu" }).uncheck();
+  await expect(other.getByRole("checkbox", { name: "counter in my slash menu" })).not.toBeChecked();
+  await other.goto(`${server.url}/?page=${id}`);
+  await expect(editor(other).getByText("counter view")).toBeVisible();
+  await typeAt(other, "intro", "End");
+  await other.keyboard.press("Enter");
+  await other.keyboard.type("/click");
+  await expect(commands(other).getByRole("option")).toHaveCount(0);
+
+  // Withdrawn, the admin's own choice goes with it.
+  await page.goto(`${server.url}/w/tests/settings`);
+  await page.getByRole("checkbox", { name: "offer counter" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "counter in my slash menu" })).toHaveCount(0);
+  await other.goto(`${server.url}/w/tests/settings`);
+  await expect(other.getByRole("region", { name: "plugins" })).toContainText("no content plugin is offered");
+});
+
+test("the account's plugin list that fails to load says so once", async ({ page, server }) => {
+  await asOwner(page, server);
+  let asked = 0;
+  await page.route("**/api/v1/me/plugins", async (route) => {
+    asked += 1;
+    await route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "down" } } });
+  });
+  await page.goto(`${server.url}/account/plugins`);
+  await expect(page.getByRole("region", { name: "plugins" }).getByRole("alert")).toBeVisible();
+  await page.waitForTimeout(1000);
+  // Once at boot, once for the screen.
+  expect(asked).toBeLessThanOrEqual(2);
+});
