@@ -521,10 +521,42 @@ CREATE INDEX templates_space ON templates(space_id, id);
 
 A template keeps what a revision keeps, a title and a full Yjs state, and is read back the same way (`cadocs_jobs::decode`), so it needs neither the page it came from nor its room. A new page from it gets the AST written through its room.
 
+## Plugins
+
+```sql
+CREATE TABLE user_plugins (                  -- a user's choice about a user plugin
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    plugin_id  TEXT NOT NULL,                -- manifest id: plugins live on disk, not here
+    enabled    SMALLINT NOT NULL CHECK (enabled IN (0, 1)),
+    updated_at BIGINT NOT NULL,
+    PRIMARY KEY (user_id, plugin_id)
+) WITHOUT ROWID;
+
+CREATE TABLE workspace_plugins (             -- content plugins a workspace offers
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    plugin_id    TEXT NOT NULL,
+    created_at   BIGINT NOT NULL,
+    PRIMARY KEY (workspace_id, plugin_id)
+) WITHOUT ROWID;
+
+CREATE TABLE member_plugins (                -- a member's choice about an offered content plugin
+    workspace_id TEXT NOT NULL,
+    plugin_id    TEXT NOT NULL,
+    user_id      TEXT NOT NULL,
+    enabled      SMALLINT NOT NULL CHECK (enabled IN (0, 1)),
+    updated_at   BIGINT NOT NULL,
+    PRIMARY KEY (workspace_id, plugin_id, user_id),
+    FOREIGN KEY (workspace_id, plugin_id) REFERENCES workspace_plugins ON DELETE CASCADE,
+    FOREIGN KEY (workspace_id, user_id) REFERENCES workspace_members ON DELETE CASCADE
+) WITHOUT ROWID;
+```
+
+The library itself is the folders and the binary, read at startup (ADR 0034), so no table holds it and `plugin_id` has no foreign key. A row exists only once someone chose: with none, the manifest's `enabled_by_default` applies. Rows are keyed by id, never by version, and stay when a plugin is removed from disk, so they apply again if it comes back. The cascades drop a member's choices when they leave, and every choice about a plugin when the workspace withdraws it.
+
 Specified when their stage starts, following the same conventions.
 
 | Stage | Tables |
 | --- | --- |
 | V1 | (`templates`, `notifications` and `page_links` are below) |
-| Plugins | `workspace_plugins` (content plugins offered, and enabled per member), `user_plugins` (user plugins, per user for the whole instance) (ADR 0016) |
+| Plugins | (`user_plugins`, `workspace_plugins` and `member_plugins` are above) |
 | V2 | `page_labels`, `audit_log`, `api_tokens`, `webhooks` |

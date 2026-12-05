@@ -299,6 +299,28 @@ Public routes are rate limited, send an `ETag` of what they serve, and render th
 - An unknown token, a revoked or expired share, a share whose creator can no longer manage the shares of its page (left the workspace, lost `editor`, account disabled or deleted; ADR 0030), a page or space in the trash, a page or file the share does not cover: each is the same `404` page.
 - Pages answer `Cache-Control: no-cache`, an `ETag` that hashes the body and `304` while it matches, edits not yet flushed included, `X-Robots-Tag: noindex` unless the share is `indexable`, and `Content-Security-Policy: default-src 'none'; script-src 'none'; img-src 'self'; style-src 'sha256-…'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, the one inline style sheet allowed by its hash. With `CADOCS_S3_DOWNLOADS=redirect`, `img-src` adds the endpoint's origin. Each client may make 120 requests to `/s/` at once, then one every 100 ms; past it the answer is `429` with `Retry-After`. At most 16 pages render or send at once, 4 for one client, and an answer not sent within 60 seconds ends its connection, since a client that does not read holds its turn: past it a page answers `503` with `Retry-After: 1`.
 
+### Plugins
+
+Plugins stage (ADR 0016, ADR 0034).
+
+| Method | Route | Role | Purpose |
+| --- | --- | --- | --- |
+| GET | `/admin/plugins` | instance admin | The installed plugins, in their serving version |
+| GET | `/me/plugins` | user | The user plugins, with the caller's choice |
+| PUT | `/me/plugins/{id}` | user | Enable or disable a user plugin for oneself |
+| GET | `/workspaces/{ws}/plugins` | member | The content plugins: those offered to a member, every installed one to an admin |
+| PUT, DELETE | `/workspaces/{ws}/plugins/{id}` | admin | Offer an installed content plugin, or withdraw it |
+| PUT | `/workspaces/{ws}/plugins/{id}/me` | member | Enable or disable an offered content plugin for inserting |
+| GET | `/plugins/{id}/{version}/{path}` (outside `/api`) | user | A file of an installed version (ADR 0034) |
+
+- An installed plugin is `{ id, version, family, name: { en, fr }, kinds, enabled_by_default, builtin, js, css }`, where `kinds` is `[]` for a user plugin, and `js` and `css` are the entry files' addresses under `/plugins/`, or `null`. The lists are not paginated, and are sorted by `id`.
+- `GET /admin/plugins` answers `{ plugins }`, both families. Manifests the server skipped are in its log only.
+- `GET /me/plugins` answers `{ plugins }`, the user plugins, each with `enabled`: the caller's choice, else `enabled_by_default`. `PUT /me/plugins/{id}` takes `{ enabled }` and answers `204`, and the choice holds even if the operator later changes the default. An id that is not an installed user plugin is a `404`. Choices about a plugin no longer installed stay, and apply again if it comes back.
+- `GET /workspaces/{ws}/plugins` answers `{ plugins }`, the content plugins, each with `offered` and `enabled`: the member's choice, else `enabled_by_default`. A member who is not an admin gets the offered ones only. A plugin offered but no longer installed is left out, admins included, and its offer stays: `DELETE` still withdraws it by id.
+- `PUT /workspaces/{ws}/plugins/{id}` answers `204`, also for a plugin already offered, and `DELETE` answers `204`, or `404` if it was not offered. Withdrawing drops the members' choices, so offering it again starts from the default. An id that is not an installed content plugin is a `404` for `PUT`. The role check comes first: a member who is not an admin gets `403` whatever the id, a non-member `404`. Both send `plugins.changed`.
+- `PUT /workspaces/{ws}/plugins/{id}/me` takes `{ enabled }` and answers `204`, or `404` for a plugin the workspace does not offer or that is not installed.
+- `GET /plugins/...` answers `404` with no session, for a version not installed or skipped, and for a path or extension ADR 0034 refuses. Otherwise the file, with its type, `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=31536000, immutable`.
+
 ### Operations
 
 | Method | Route | Purpose |
@@ -413,4 +435,5 @@ Events are hints. The client refetches through REST, and refetches the tree afte
 | `comment` | `space`, `page` | A comment of the page was written, edited, resolved, reopened or deleted |
 | `notification` | `id` | A new notification, sent to its user alone (a socket of the workspace of the page it is about) |
 | `invitation` | `id` | A new invitation for the user, sent to their sockets of every workspace: reload `GET /me/invitations` |
+| `plugins.changed` | none | The workspace offers another set of content plugins: reload `GET /workspaces/{ws}/plugins` (Plugins stage) |
 | `resync` | none | Events were dropped because the client lagged, reload everything shown |
