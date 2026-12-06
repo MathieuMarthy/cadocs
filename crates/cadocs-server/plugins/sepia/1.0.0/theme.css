@@ -1,0 +1,12 @@
+/* Warm paper tones over the Brut tokens, light and dark. Loaded after the app's styles. */
+:root {
+  --bg: light-dark(#f4ecd8, #1b1612);
+  --panel: light-dark(#ebe0c6, #231d17);
+  --ink: light-dark(#2b2117, #eadfca);
+  --ink-2: light-dark(#43372a, #d2c5ad);
+  --muted: light-dark(#665848, #a39581);
+  --line: light-dark(#d3c3a0, #3a3026);
+  --mark: light-dark(#f0d9a8, #4a3a1e);
+  /* Brut's green is under 4.5:1 on the sepia panel. */
+  --ok: light-dark(#276b2b, #6ccb6f);
+}

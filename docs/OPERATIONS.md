@@ -146,6 +146,7 @@ data/
 ├── cadocs.lock      exclusive lock, held while serving
 ├── cadocs.db        with -wal and -shm while running; the WAL is cut back to 64 MiB after a checkpoint
 ├── files/           attachments, by opaque id, under two folders named from its last four digits (empty with S3)
+├── plugins/         optional, the plugin library: <id>/<version>/, read at startup (PLUGINS.md)
 └── tmp/             uploads and exports in progress, emptied at startup
 ```
 

@@ -1,0 +1,16 @@
+.progress-block {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.progress-block input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.progress-block output {
+  min-width: 4ch;
+  font-family: var(--font-mono);
+  text-align: end;
+}

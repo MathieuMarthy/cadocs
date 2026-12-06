@@ -35,6 +35,7 @@ Idle RSS against the commit before, three runs each unless stated. Binary sizes 
 | 28, mail relay | +0.5 MB mail off, +1.3 MB with a relay | 10.78 → 12.48 MB | `lettre` and rustls; the start check reads the system roots |
 | 29, outbox | none measurable | +65 KB | One task and an empty channel |
 | 84, plugin library | none measurable (KiB, three runs side by side: before 12916 to 13644, after 12904 to 13412, after with two plugins 13160 to 13404) | +101 KB | `plugins.rs`; a manifest kept is a few hundred bytes, files are read when served |
+| 90, built-in plugins | about +0.15 MB, within the noise (KiB, three runs side by side against the same build without them: before 13512 to 13604, after 13620 to 13848) | +38 KB, 21,051,520 bytes | Three manifests kept, the files stay in the binary until served |
 
 ## Measures
 

@@ -147,6 +147,7 @@ What a change to the front end or its tests must know.
 - After a click in a block's view, ProseMirror reads the caret of the next click in the text a moment later, through `selectionchange`: a key pressed sooner acts on the block's node selection and replaces it. People do not type that fast; tests wait for `ProseMirror-hideselection` to go (`typeAt` in `e2e/plugins.spec.ts`).
 - `scripts/strings.ts` leaves alone the strings given to `console.*`, `Error` and the loader's `need`: messages for developers, in English.
 - `e2e/plugins.spec.ts` installs plugins by writing folders in `server.dataDir/plugins`, then `server.restart()`. The `errors` fixture fails on an uncaught error, so each failure in it proves it was caught. Its first `goto` sometimes aborts with Helium's double load (about one run in fifteen), as other specs.
+- Step 90: the built-in plugins are in every e2e server, off by default for users and not offered to workspaces, so they change no other spec; an admin list counts them. The screens walk uses them as its fixtures. `slider.fill` on the progress block's range sends `input` and `change`.
 - Step 89: the three screens read the plugin lists themselves, with no shared component. A user plugin chosen in the account applies on the next load (code run stays in the tab). In the workspace settings, one's own choice reloads `loadContentPlugins`, since no event carries it; an offer or a withdraw reaches the tab through `plugins.changed`. Each checkbox has an `aria-label` holding the plugin's name around its visible word.
 
 ## Notifications

@@ -19,7 +19,7 @@ use tokio_util::io::ReaderStream;
 
 use crate::{AppState, session};
 
-/// The plugins built into the binary, laid out as `data/plugins/` is. None yet: step 90 adds them.
+/// The plugins built into the binary, laid out as `data/plugins/` is (`docs/PLUGINS.md`).
 #[derive(rust_embed::Embed)]
 #[folder = "plugins"]
 #[allow_missing = true]
@@ -486,6 +486,23 @@ mod tests {
         check("kanban", "1.2.0", &manifest(changes), |entry| {
             ["index.js", "style.css", "dir/a b.js"].contains(&entry)
         })
+    }
+
+    #[test]
+    fn the_built_in_plugins_all_load() {
+        let library = Library::load::<BuiltinPlugins>(Path::new("no-such-folder"));
+        let plugins: Vec<_> = library
+            .plugins()
+            .map(|plugin| (plugin.id.as_str(), plugin.family, plugin.builtin))
+            .collect();
+        assert_eq!(
+            plugins,
+            [
+                ("progress", Family::Content, true),
+                ("sepia", Family::User, true),
+                ("text-export", Family::User, true),
+            ]
+        );
     }
 
     #[test]

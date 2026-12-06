@@ -640,4 +640,7 @@ export const fr: Catalogue = {
     "les nouveautés listent toutes les versions que vous avez manquées, pas seulement la dernière.",
   "news.0.3.2.fix.userMenu": "votre nom dans la barre latérale reste lisible sous le pointeur.",
   "news.0.3.2.fix.toggle": "un bloc repliable cliqué plusieurs fois de suite ne disparaît plus.",
+  "news.0.3.3.feature.plugins":
+    "des plugins : l'opérateur les installe, un admin de l'espace de travail propose des blocs de contenu, et chacun choisit les siens dans son compte.",
+  "news.0.3.3.feature.builtin": "trois plugins sont fournis : un thème sépia, un export en texte brut et une barre d'avancement.",
 };

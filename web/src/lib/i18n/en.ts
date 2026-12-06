@@ -608,4 +608,7 @@ export const en = {
   "news.0.3.2.feature.missed": "what's new lists every release you missed, not only the last one.",
   "news.0.3.2.fix.userMenu": "your name in the sidebar stays readable under the pointer.",
   "news.0.3.2.fix.toggle": "a toggle clicked several times in a row no longer disappears.",
+  "news.0.3.3.feature.plugins":
+    "plugins: the operator installs them, a workspace admin offers content blocks, and each person picks theirs in their account.",
+  "news.0.3.3.feature.builtin": "three plugins come built in: a sepia theme, a plain text export and a progress bar block.",
 } satisfies Record<string, string | { one?: string; other: string }>;

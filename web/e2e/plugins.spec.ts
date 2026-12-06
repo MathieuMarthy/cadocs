@@ -344,39 +344,33 @@ quickRevisions("a content block shows while offered, and stays intact once withd
   await expect(commands(page).getByRole("option")).toHaveCount(0);
 });
 
-test("the screens list, offer and enable plugins", async ({ page, server, browser }) => {
-  install(server, "dusk", { css: "theme.css" }, { "theme.css": `:root { --plugin-dusk: loaded; }` });
-  install(server, "counter", { family: "content", js: "index.js", kinds: ["clicks"], enabled_by_default: true }, {
-    "index.js": `export default function (cadocs) {
-      cadocs.block({
-        kind: "clicks",
-        label: ${label("click counter")},
-        create: () => ({ data: { n: 0 }, text: "0 clicks" }),
-        view({ dom }) { dom.textContent = "counter view"; },
-      });
-    }`,
-  });
-  await server.restart();
+// The built-in plugins are the fixtures of this walk: what the binary ships is what it tests.
+test("the screens list, offer and enable the built-in plugins", async ({ page, server, browser }) => {
   const id = await server.page("plugins");
   await asOwner(page, server);
 
   // The instance admin sees both families, with their version.
   await page.goto(`${server.url}/admin`);
   const installed = page.getByRole("region", { name: "plugins" });
-  await expect(installed.getByRole("listitem")).toHaveCount(2);
-  await expect(installed.getByRole("listitem").filter({ hasText: "dusk" })).toContainText("1.0.0");
-  await expect(installed.getByRole("listitem").filter({ hasText: "dusk" })).toContainText("user");
-  await expect(installed.getByRole("listitem").filter({ hasText: "counter" })).toContainText("content");
+  const item = (name: string) => installed.getByRole("listitem").filter({ hasText: name });
+  await expect(installed.getByRole("listitem")).toHaveCount(3);
+  await expect(item("sepia theme")).toContainText("1.0.0");
+  await expect(item("sepia theme")).toContainText("user");
+  await expect(item("plain text export")).toContainText("user");
+  await expect(item("progress bar")).toContainText("content");
 
-  // A user plugin, off by default, applies once enabled and the app loads again.
+  // User plugins, off by default, apply once enabled and the app loads again.
   await page.goto(`${server.url}/account/plugins`);
-  const dusk = page.getByRole("checkbox", { name: "use dusk" });
-  await expect(dusk).not.toBeChecked();
-  await dusk.check();
-  await expect(dusk).toBeChecked();
+  expect(await token(page, "--bg")).not.toContain("#f4ecd8");
+  for (const name of ["sepia theme", "plain text export"]) {
+    const use = page.getByRole("checkbox", { name: `use ${name}` });
+    await expect(use).not.toBeChecked();
+    await use.check();
+    await expect(use).toBeChecked();
+  }
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: "use dusk" })).toBeChecked();
-  expect(await token(page, "--plugin-dusk")).toBe("loaded");
+  await expect(page.getByRole("checkbox", { name: "use sepia theme" })).toBeChecked();
+  expect(await token(page, "--bg")).toContain("#f4ecd8");
 
   // Not offered yet: a member sees nothing, the slash menu has no block.
   const member = await server.addMember("grace@example.org");
@@ -387,35 +381,48 @@ test("the screens list, offer and enable plugins", async ({ page, server, browse
 
   // The workspace admin offers it; it is in their slash menu by default.
   await page.goto(`${server.url}/w/tests/settings`);
-  const offer = page.getByRole("checkbox", { name: "offer counter" });
+  const offer = page.getByRole("checkbox", { name: "offer progress bar" });
   await expect(offer).not.toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "counter in my slash menu" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "progress bar in my slash menu" })).toHaveCount(0);
   await offer.check();
-  const mine = page.getByRole("checkbox", { name: "counter in my slash menu" });
+  const mine = page.getByRole("checkbox", { name: "progress bar in my slash menu" });
   await expect(mine).toBeChecked();
   await page.goto(`${server.url}/?page=${id}`);
   await editor(page).click();
   await page.keyboard.type("intro");
   await page.keyboard.press("Enter");
-  await insert(page, "click");
-  await expect(editor(page).getByText("counter view")).toBeVisible();
+  await insert(page, "progress");
+  const slider = editor(page).getByRole("slider", { name: "progress" });
+  await expect(slider).toHaveValue("0");
+  await slider.fill("40");
+  await expect(editor(page).locator(".progress-block output")).toHaveText("40%");
+
+  // The export saves the block's text.
+  await menu(page).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "export as plain text" }).click();
+  const saved = await download;
+  expect(saved.suggestedFilename()).toBe("untitled.txt");
+  const text = Buffer.concat(await (await saved.createReadStream()).toArray()).toString();
+  expect(text).toBe("untitled\n\nintro\nprogress: 40%\n");
 
   // A member sees only the offered one and their own choice; turned off, it leaves their menu.
   await other.reload();
-  await expect(other.getByRole("checkbox", { name: "offer counter" })).toHaveCount(0);
-  await other.getByRole("checkbox", { name: "counter in my slash menu" }).uncheck();
-  await expect(other.getByRole("checkbox", { name: "counter in my slash menu" })).not.toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "offer progress bar" })).toHaveCount(0);
+  await other.getByRole("checkbox", { name: "progress bar in my slash menu" }).uncheck();
+  await expect(other.getByRole("checkbox", { name: "progress bar in my slash menu" })).not.toBeChecked();
   await other.goto(`${server.url}/?page=${id}`);
-  await expect(editor(other).getByText("counter view")).toBeVisible();
+  await expect(editor(other).getByRole("slider", { name: "progress" })).toHaveValue("40");
   await typeAt(other, "intro", "End");
   await other.keyboard.press("Enter");
-  await other.keyboard.type("/click");
+  await other.keyboard.type("/progress");
   await expect(commands(other).getByRole("option")).toHaveCount(0);
 
-  // Withdrawn, the admin's own choice goes with it.
+  // Withdrawn, the admin's own choice goes with it, and the block shows its text.
   await page.goto(`${server.url}/w/tests/settings`);
-  await page.getByRole("checkbox", { name: "offer counter" }).uncheck();
-  await expect(page.getByRole("checkbox", { name: "counter in my slash menu" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "offer progress bar" }).uncheck();
+  await expect(page.getByRole("checkbox", { name: "progress bar in my slash menu" })).toHaveCount(0);
+  await expect(editor(other).locator(".plugin-fallback")).toHaveText("progress: 40%");
   await other.goto(`${server.url}/w/tests/settings`);
   await expect(other.getByRole("region", { name: "plugins" })).toContainText("no content plugin is offered");
 });
