@@ -120,6 +120,32 @@ Exit criteria:
 - [ ] Migration from SQLite to PostgreSQL is documented and tested.
 - [ ] RSS thresholds still hold on the SQLite build.
 
+## Guide
+
+Purpose: a user guide in `guide/`, a VitePress site published on GitHub Pages, for those who run, administer and use cadocs (ADR 0035). `docs/` stays the design for those who build it.
+
+The stage runs alongside V2, with its own numbering. A session works on it when asked for the guide, and then takes its first unchecked step. A guide step changes no product code. Its review checks each claim of the new pages against the code and `docs/`, and each command and example by running it.
+
+Sections of the site: **Install** (run it), **Configure** (variables, mail, sign-in, files), **Operate** (backups, upgrades, security, troubleshooting), **Administer** (instance and workspace admins), **Use** (pages and the editor), **Extend** (plugins).
+
+- [ ] Step G1: scaffold. `guide/` with VitePress, the Brut theme (tokens, IBM Plex), the home page, a sidebar of the six sections with one placeholder page each, one `@include` from `OPERATIONS.md` by heading to settle the include syntax, `guide/CLAUDE.md` (audience, tone, page layout, the one-source rule), `docs/notes/guide.md`, the commands in the root `CLAUDE.md`. Done when `npm --prefix guide run build` passes with dead links failing it.
+- [ ] Step G2: CI and publishing. `ci.yml` builds the guide when `guide/` or `docs/` change, `npm-audit` covers `guide/`, a `guide.yml` workflow publishes to GitHub Pages on a `v*` tag and by hand from a tag, actions pinned by commit. Done when the placeholder site is online and the README links to it.
+- [ ] Step G3: screenshots. A script in `guide/` that starts `target/release/cadocs` on a temporary data folder, seeds a workspace through the API and captures named screens with Playwright, in light and dark, into `guide/public/screens/`. It takes the end-to-end lock. Done with one screen captured and shown on the home page.
+- [ ] Step G4: Install. Quick start with Docker Compose, the binary from a release, building from source, first-run setup, reverse proxy examples (Caddy, nginx) with WebSocket and TLS, sizing. Done when a fresh reviewer, in a container, reaches the first page by following it alone.
+- [ ] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
+- [ ] Step G6: Operate. Backup and restore, upgrades, the security checklist, security headers, failure behaviour, troubleshooting by symptom (WebSocket closed behind a proxy, mail not sent, login refused).
+- [ ] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
+- [ ] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
+- [ ] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
+- [ ] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
+- [ ] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
+
+Exit criteria:
+
+- [ ] Someone with only the guide installs cadocs behind a proxy, configures mail, creates a workspace and invites a person (followed by a reviewer that did not write it).
+- [ ] Every configuration variable and every settings screen has its place in the guide, the variables included from `docs/`, not copied.
+- [ ] The build fails on a dead link, and the site is published from each release tag.
+
 ## Out of scope for now
 
 - Horizontal scaling (ADR 0006)
