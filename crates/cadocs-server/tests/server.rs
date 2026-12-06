@@ -27,11 +27,11 @@ use cadocs_store::{
     Group, GroupStore, IdentityUser, IndexTarget, Indexed, Invitation, InvitationPreview,
     InvitedUser, Invitee, MailDigest, Member, Membership, MovedPage, NewAttachment, NewComment,
     NewEmailCode, NewGrant, NewGroup, NewInvitation, NewPage, NewPasskey, NewPasswordReset,
-    NewRevision, NewSession, NewShare, NewSpace, NewTemplate, NewUser, NewWorkspace, PageCopy,
-    PageCrumb, PageIndex, PageMove, PageRecord, PageSite, PageStore, Passkey, PasskeyKey,
-    PasskeyStore, PendingInvitation, Revision, RevisionStore, RevisionSummary, SearchHit,
-    SearchStore, SessionStanding, Share, ShareStore, SharedPage, SharedView, Snapshot, Space,
-    SpaceChanges, SpaceStore, SqliteStore, StoreError, StoredDoc, StoredUpdate, SubtreePage,
+    NewRevision, NewSession, NewShare, NewSpace, NewTemplate, NewUser, NewWorkspace,
+    OfferedPlugins, PageCopy, PageCrumb, PageIndex, PageMove, PageRecord, PageSite, PageStore,
+    Passkey, PasskeyKey, PasskeyStore, PendingInvitation, Revision, RevisionStore, RevisionSummary,
+    SearchHit, SearchStore, SessionStanding, Share, ShareStore, SharedPage, SharedView, Snapshot,
+    Space, SpaceChanges, SpaceStore, SqliteStore, StoreError, StoredDoc, StoredUpdate, SubtreePage,
     Template, TemplateStore, TemplateToUse, Thread, TotpProof, UpdateBasis, UploadTarget,
     UsedChallenge, UserChanges, UserRecord, Workspace, WorkspaceChanges, WorkspaceReach,
     WorkspaceStore, now_ms,
@@ -856,6 +856,50 @@ impl WorkspaceStore for FlakyStore {
     ) -> Result<Vec<Membership>, StoreError> {
         self.inner.accept_as_user(token_hash, user_id, now).await
     }
+
+    async fn offered_plugins(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+    ) -> Result<OfferedPlugins, StoreError> {
+        self.inner.offered_plugins(workspace_id, user_id).await
+    }
+
+    async fn offer_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        self.inner
+            .offer_plugin(workspace_id, actor, plugin_id, now)
+            .await
+    }
+
+    async fn withdraw_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+    ) -> Result<bool, StoreError> {
+        self.inner
+            .withdraw_plugin(workspace_id, actor, plugin_id)
+            .await
+    }
+
+    async fn set_member_plugin(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+        now: i64,
+    ) -> Result<bool, StoreError> {
+        self.inner
+            .set_member_plugin(workspace_id, user_id, plugin_id, enabled, now)
+            .await
+    }
 }
 
 impl AccountStore for FlakyStore {
@@ -1037,6 +1081,21 @@ impl AccountStore for FlakyStore {
 
     async fn email_2fa_users(&self) -> Result<u64, StoreError> {
         self.inner.email_2fa_users().await
+    }
+
+    async fn user_plugins(&self, user_id: &str) -> Result<Vec<(String, bool)>, StoreError> {
+        self.inner.user_plugins(user_id).await
+    }
+
+    async fn set_user_plugin(
+        &self,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+    ) -> Result<(), StoreError> {
+        self.inner
+            .set_user_plugin(user_id, plugin_id, enabled)
+            .await
     }
 
     async fn start_totp(

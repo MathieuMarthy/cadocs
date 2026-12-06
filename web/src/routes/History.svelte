@@ -9,6 +9,7 @@
   import { describe } from "../lib/form.svelte";
   import { acquireNav, canEdit, type Nav, type PageView } from "../lib/nav.svelte";
   import { notify } from "../lib/notice.svelte";
+  import { showBlocksIn } from "../lib/pluginblocks";
   import { navigate } from "../lib/router.svelte";
   import { app } from "../lib/session.svelte";
   import Message from "./Message.svelte";
@@ -109,6 +110,13 @@
     return markup(diffBlocks(blocksOf(other.html), blocksOf(shown.html)));
   });
 
+  let content = $state<HTMLElement>();
+  // After the HTML below changed: plugin blocks show their plugin's view, read-only.
+  $effect(() => {
+    void (compared ?? shown?.html);
+    if (content) return showBlocksIn(content);
+  });
+
   onMount(() => {
     void api<PageView>("GET", `/pages/${id}`).then(
       (answer) => (row = answer),
@@ -194,6 +202,7 @@
             <h2 class="history-title">{shown.title || t("page.untitled")}</h2>
             <!-- The server escapes every text and attribute of this HTML (cadocs-content). -->
             <div
+              bind:this={content}
               class="tiptap revision-content"
               style:--callout-note={JSON.stringify(t("callout.note"))}
               style:--callout-warning={JSON.stringify(t("callout.warning"))}

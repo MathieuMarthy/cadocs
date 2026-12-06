@@ -6,7 +6,8 @@
 // - in a template, any text with a letter, any attribute but the ones in `CODE_ATTRIBUTES`, and
 //   the strings an `{expression}` can show;
 // - in code, a string given to a property, variable or attribute in `TEXT_NAMES`, to a call in
-//   `TEXT_CALLS`, or returned, and any string with two words outside the places code strings go.
+//   `TEXT_CALLS`, or returned, and any string with two words outside the places code strings go;
+//   messages for developers, to the console, an `Error` or `need`, are left alone.
 // A string that must stay as written takes `// i18n-ignore` on its line, or the line before.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -123,6 +124,12 @@ const CODE_CALLS = new Set([
   "t",
   "toggle",
 ]);
+
+/**
+ * Calls whose strings are for developers, in English like the code: `describe` never shows an
+ * `Error` that is not the server's, and `need` is the plugin API's check (`plugins.svelte.ts`).
+ */
+const DEVELOPER_CALLS = new Set(["Error", "need"]);
 
 /** Properties whose value is code even with spaces in it. */
 const CODE_NAMES = new Set(["class", "className", "rel", "selector", "style"]);
@@ -254,8 +261,16 @@ function walkCode(node: Node, report: (node: Node) => void, seen: Set<Node>) {
     case "ArrowFunctionExpression":
       if (node.expression) shownBy(node.body);
       break;
+    case "NewExpression":
     case "CallExpression": {
       const name = nameOf(node.callee);
+      if (
+        (name && DEVELOPER_CALLS.has(name)) ||
+        (node.callee.type === "MemberExpression" && nameOf(node.callee.object) === "console")
+      ) {
+        for (const argument of node.arguments) code(argument);
+        break;
+      }
       const [first, second] = node.arguments as Node[];
       if (name === "setAttribute" && first?.type === "Literal") {
         code(first);

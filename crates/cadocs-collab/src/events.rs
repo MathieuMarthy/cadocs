@@ -110,6 +110,15 @@ impl Event {
         }
     }
 
+    /// The workspace offers another set of content plugins: every socket of it is told.
+    pub fn plugins_changed() -> Self {
+        Self {
+            space: None,
+            frame: r#"{"type":"plugins.changed"}"#.to_owned(),
+            user: None,
+        }
+    }
+
     pub fn space(kind: SpaceEvent, space: &str) -> Self {
         let frame = json!({ "type": kind.wire_name(), "space": space });
         Self {

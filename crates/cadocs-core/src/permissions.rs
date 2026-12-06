@@ -135,6 +135,8 @@ pub enum WorkspaceAction {
     /// Change or remove a `member` or `admin`.
     ManageMember,
     ManageGroups,
+    /// Choose which installed content plugins the workspace offers.
+    ManagePlugins,
     /// Change or remove an `owner`, or grant `owner`.
     ManageOwner,
     Delete,
@@ -248,7 +250,7 @@ pub fn workspace_allows(role: Option<WorkspaceRole>, action: WorkspaceAction) ->
     match action {
         Read => true,
         Leave { last_owner } => !(last_owner && role == WorkspaceRole::Owner),
-        Update | CreateSpace | ManageInvitations | ManageMember | ManageGroups => {
+        Update | CreateSpace | ManageInvitations | ManageMember | ManageGroups | ManagePlugins => {
             role >= WorkspaceRole::Admin
         }
         ManageOwner | Delete => role == WorkspaceRole::Owner,

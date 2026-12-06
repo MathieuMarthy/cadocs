@@ -10,6 +10,7 @@
   import { Form } from "../lib/form.svelte";
   import { app, refreshSession } from "../lib/session.svelte";
   import { t } from "../lib/i18n";
+  import { type Installed, labelOf } from "../lib/plugins.svelte";
 
   interface AdminUser {
     id: string;
@@ -36,6 +37,14 @@
   }
 
   onMount(() => void load(null));
+
+  let plugins = $state<(Installed & { builtin: boolean })[] | null>(null);
+  const pluginList = new Form();
+  onMount(() => {
+    void pluginList.run(async () => {
+      ({ plugins } = await api<{ plugins: (Installed & { builtin: boolean })[] }>("GET", "/admin/plugins"));
+    });
+  });
 
   /** A change to one's own account can end the session or the right to be here. */
   async function afterChange(id: string) {
@@ -179,4 +188,21 @@
       {t("common.loadMore")}
     </button>
   {/if}
+
+  <section aria-labelledby="plugins-heading">
+    <h2 id="plugins-heading">{t("plugins.title")}</h2>
+    {#if pluginList.problem}<p class="problem" role="alert">{pluginList.problem}</p>{/if}
+    {#if plugins?.length === 0}<p class="meta">{t("plugins.none")}</p>{/if}
+    <ul class="records">
+      {#each plugins ?? [] as plugin (plugin.id)}
+        <li class="record">
+          <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span></div>
+          <span class="badges">
+            <span class="badge">{t(plugin.family === "user" ? "plugins.user" : "plugins.content")}</span>
+            {#if plugin.builtin}<span class="badge">{t("plugins.builtin")}</span>{/if}
+          </span>
+        </li>
+      {/each}
+    </ul>
+  </section>
 </Shell>

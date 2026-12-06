@@ -422,6 +422,20 @@ pub trait AccountStore: Send + Sync + 'static {
         on: bool,
     ) -> impl Future<Output = Result<(), StoreError>> + Send;
 
+    /// The user plugin ids a user chose about, with the choice, whether installed or not.
+    fn user_plugins(
+        &self,
+        user_id: &str,
+    ) -> impl Future<Output = Result<Vec<(String, bool)>, StoreError>> + Send;
+
+    /// Stores a user's choice about a user plugin, replacing any earlier one.
+    fn set_user_plugin(
+        &self,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send;
+
     /// How many enabled accounts have the second factor on, for the notice at start.
     fn email_2fa_users(&self) -> impl Future<Output = Result<u64, StoreError>> + Send;
 

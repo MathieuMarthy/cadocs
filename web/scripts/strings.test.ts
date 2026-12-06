@@ -91,6 +91,9 @@ const label = t("tree.expand", { name });
 // i18n-ignore
 const markdown = "[x] done";
 type Mode = "read only" | "edit";
+console.warn(\`plugin \${id} is already taken\`);
+throw new Error("export needs run");
+need(ok, plugin, "shortcut needs one key press");
 `;
   assert.deepEqual(found("quiet.ts", source), []);
 });

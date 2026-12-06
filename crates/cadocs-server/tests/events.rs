@@ -739,3 +739,69 @@ async fn the_server_pings_and_a_silent_client_is_closed() {
 
     assert_eq!(close_code(&mut socket).await, Some(TOO_SLOW));
 }
+
+#[tokio::test]
+async fn a_change_of_offered_plugins_is_sent_to_every_socket_of_the_workspace() {
+    let wiki = wiki().await;
+    let bob = wiki.bob().await;
+    // Bob reads no space: the event is about the workspace.
+    let path = format!("/spaces/{}", wiki.space);
+    let reply = wiki
+        .call("PATCH", &path, json!({ "default_role": null }))
+        .await;
+    assert_eq!(reply.status, 200, "{reply:?}");
+    let reply = wiki
+        .call("POST", "/workspaces", json!({ "name": "Other" }))
+        .await;
+    assert_eq!(reply.status, 201, "{reply:?}");
+    let other = id(&reply);
+    let mut ada_socket = wiki.socket(&wiki.ada).await;
+    let mut bob_socket = wiki.socket(&bob).await;
+    let query = format!("?workspace={other}");
+    let mut elsewhere = connect_async(wiki.request(&query, &wiki.ada))
+        .await
+        .unwrap()
+        .0;
+
+    let changed = json!({ "type": "plugins.changed" });
+    let offer = format!("/workspaces/{}/plugins/hello", wiki.workspace);
+    for method in ["PUT", "PUT", "DELETE"] {
+        let reply = wiki.api.raw(method, &offer, &wiki.ada.headers(), b"").await;
+        assert_eq!(reply.status, 204, "{reply:?}");
+        assert_eq!(
+            event_past_access(&mut ada_socket).await,
+            changed,
+            "{method}"
+        );
+        assert_eq!(
+            event_past_access(&mut bob_socket).await,
+            changed,
+            "{method}"
+        );
+    }
+    // A member's own choice and a refused change tell nobody, nor does another workspace hear.
+    wiki.api.raw("PUT", &offer, &wiki.ada.headers(), b"").await;
+    assert_eq!(event_past_access(&mut bob_socket).await, changed);
+    let mine = format!("{offer}/me");
+    let reply = wiki
+        .api
+        .send("PUT", &mine, &bob.headers(), json!({ "enabled": true }))
+        .await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    let reply = wiki.api.raw("DELETE", &offer, &bob.headers(), b"").await;
+    assert_eq!(reply.status, 403, "{reply:?}");
+    let page = wiki.new_page_in(&wiki.space, &wiki.ada).await;
+    let created = page_event("page.created", &wiki.space, &page);
+    assert_eq!(event_past_access(&mut ada_socket).await, changed);
+    assert_eq!(event_past_access(&mut ada_socket).await, created);
+    let path = format!("/workspaces/{other}/spaces");
+    let reply = wiki
+        .call("POST", &path, json!({ "name": "Elsewhere" }))
+        .await;
+    assert_eq!(reply.status, 201, "{reply:?}");
+    let space = id(&reply);
+    assert_eq!(
+        event_past_access(&mut elsewhere).await,
+        space_event("space.created", &space)
+    );
+}

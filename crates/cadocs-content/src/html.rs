@@ -13,18 +13,29 @@ use crate::{ATTACHMENT_PATH, Links, PAGE_PATH, PageTitles, UNKNOWN_USER};
 /// The most `<col>` a table's `<colgroup>` gets, far above what a page shows.
 const MAX_COLUMNS: usize = 1000;
 
-/// HTML whose links point to the application's own addresses.
+/// HTML whose links point to the application's own addresses, and whose plugin blocks carry their
+/// `data` for the app's plugins to read (a revision).
 pub fn to_html(document: &Document, titles: &dyn PageTitles) -> String {
-    to_html_with(document, titles, &Encoded)
+    render(document, titles, &Encoded, true)
 }
 
 /// HTML whose links to attachments and pages are those `links` gives, escaped as attributes. A
 /// public share points them under its own path.
 pub fn to_html_with(document: &Document, titles: &dyn PageTitles, links: &dyn Links) -> String {
+    render(document, titles, links, false)
+}
+
+fn render(
+    document: &Document,
+    titles: &dyn PageTitles,
+    links: &dyn Links,
+    plugin_data: bool,
+) -> String {
     let mut out = String::new();
     let mut context = Context {
         titles,
         links,
+        plugin_data,
         headings: numbered(&document.blocks)
             .into_iter()
             .map(|h| h.label)
@@ -88,6 +99,8 @@ impl Links for Encoded {
 struct Context<'a> {
     titles: &'a dyn PageTitles,
     links: &'a dyn Links,
+    /// Whether plugin blocks carry `data-plugin-data`: never where no plugin runs.
+    plugin_data: bool,
     /// The labels of the headings, in document order.
     headings: Vec<String>,
     toc: &'a [Block],
@@ -259,9 +272,13 @@ fn block(context: &mut Context, block: &Block, out: &mut String) {
             escape(name, out);
             out.push_str("</a></p>");
         }
-        Block::Plugin { kind, text, .. } => {
+        Block::Plugin { kind, data, text } => {
             out.push_str(r#"<div class="plugin" data-kind=""#);
             escape(kind, out);
+            if let Some(data) = data.as_deref().filter(|_| context.plugin_data) {
+                out.push_str(r#"" data-plugin-data=""#);
+                escape(data, out);
+            }
             out.push_str(r#"">"#);
             for (index, line) in text.split('\n').enumerate() {
                 if index > 0 {

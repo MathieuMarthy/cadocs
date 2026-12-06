@@ -10,6 +10,7 @@ import {
 } from "./api";
 import { navigate } from "./router.svelte";
 import { currentLanguage, t, useLanguage } from "./i18n";
+import { forgetPlugins, loadUserPlugins } from "./plugins.svelte";
 
 export const app = $state<{
   phase: "loading" | "failed" | "ready";
@@ -33,7 +34,11 @@ async function showLanguage(chosen: string | null | undefined) {
  */
 export async function signIn(session: Session) {
   setCsrfToken(session.csrf_token);
-  if (!app.session) await showLanguage(session.user.language);
+  if (!app.session) {
+    await showLanguage(session.user.language);
+    // After the language, which plugins read when they start.
+    await loadUserPlugins();
+  }
   app.session = session;
   app.setupRequired = false;
   app.notice = null;
@@ -43,6 +48,7 @@ export async function signIn(session: Session) {
 export function sessionEnded() {
   if (!app.session) return;
   setCsrfToken(null);
+  forgetPlugins();
   app.session = null;
   app.notice = t("session.ended");
 }
@@ -53,6 +59,7 @@ setUnauthenticatedHandler(sessionEnded);
 export function signOut(notice: string | null = null, to = "/login") {
   navigate(to);
   setCsrfToken(null);
+  forgetPlugins();
   app.session = null;
   app.notice = notice;
 }

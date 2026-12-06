@@ -113,6 +113,15 @@ pub struct InvitedUser {
     pub password_hash: String,
 }
 
+/// The content plugins a workspace offers, as one member sees them.
+#[derive(Debug, Clone)]
+pub struct OfferedPlugins {
+    /// Whether the member may change what is offered.
+    pub manage: bool,
+    /// The offered plugin ids, whether installed or not, with the member's choice if any.
+    pub offered: Vec<(String, Option<bool>)>,
+}
+
 pub trait WorkspaceStore: Send + Sync + 'static {
     /// Creates a workspace owned by `owner_id`, who must be an enabled user, and an instance admin
     /// when `creation` says so, or it is a `NotAllowed`.
@@ -275,4 +284,39 @@ pub trait WorkspaceStore: Send + Sync + 'static {
         user_id: &str,
         now: i64,
     ) -> impl Future<Output = Result<Vec<Membership>, StoreError>> + Send;
+
+    /// The content plugins the workspace offers, for one of its members, else `WorkspaceNotFound`.
+    fn offered_plugins(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+    ) -> impl Future<Output = Result<OfferedPlugins, StoreError>> + Send;
+
+    /// Offers a content plugin, if not offered yet. Needs `ManagePlugins`.
+    fn offer_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+        now: i64,
+    ) -> impl Future<Output = Result<(), StoreError>> + Send;
+
+    /// Withdraws a content plugin and drops the members' choices about it. Needs
+    /// `ManagePlugins`; `false` when it was not offered.
+    fn withdraw_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send;
+
+    /// Stores a member's own choice about an offered plugin; `false` when it is not offered.
+    fn set_member_plugin(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+        now: i64,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send;
 }

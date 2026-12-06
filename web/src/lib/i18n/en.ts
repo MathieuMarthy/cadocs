@@ -562,6 +562,24 @@ export const en = {
   "shortcuts.outdent": "outdent",
   "shortcuts.leaveCode": "leave a code block for the next control",
 
+  "plugins.failed": "the plugin {name} ran into an error",
+  "plugins.title": "plugins",
+  "plugins.none": "no plugin is installed. the operator adds them to the data folder.",
+  "plugins.user": "user",
+  "plugins.content": "content",
+  "plugins.builtin": "built-in",
+  "plugins.userHint": "themes, exports and buttons, for you alone. a change applies the next time the app loads.",
+  "plugins.noUser": "no user plugin is installed.",
+  "plugins.use": "use",
+  "plugins.useOf": "use {name}",
+  "plugins.workspaceHint": "content plugins add blocks to pages. a withdrawn plugin leaves the text of its blocks.",
+  "plugins.noneOffered": "no content plugin is offered.",
+  "plugins.noContent": "no content plugin is installed.",
+  "plugins.offer": "offer",
+  "plugins.offerOf": "offer {name}",
+  "plugins.mine": "in my slash menu",
+  "plugins.mineOf": "{name} in my slash menu",
+
   "news.title": "what's new in {version}",
   "news.close": "close",
   "news.features": "features",
@@ -590,4 +608,7 @@ export const en = {
   "news.0.3.2.feature.missed": "what's new lists every release you missed, not only the last one.",
   "news.0.3.2.fix.userMenu": "your name in the sidebar stays readable under the pointer.",
   "news.0.3.2.fix.toggle": "a toggle clicked several times in a row no longer disappears.",
+  "news.0.3.3.feature.plugins":
+    "plugins: the operator installs them, a workspace admin offers content blocks, and each person picks theirs in their account.",
+  "news.0.3.3.feature.builtin": "three plugins come built in: a sepia theme, a plain text export and a progress bar block.",
 } satisfies Record<string, string | { one?: string; other: string }>;

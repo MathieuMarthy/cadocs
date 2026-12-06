@@ -1,0 +1,8 @@
+{
+  "id": "text-export",
+  "version": "1.0.0",
+  "family": "user",
+  "api": 1,
+  "name": { "en": "plain text export", "fr": "export en texte brut" },
+  "js": "index.js"
+}

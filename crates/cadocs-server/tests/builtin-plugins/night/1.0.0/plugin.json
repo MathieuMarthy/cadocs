@@ -1,0 +1,8 @@
+{
+  "id": "night",
+  "version": "1.0.0",
+  "family": "user",
+  "api": 1,
+  "name": { "en": "Night", "fr": "Nuit" },
+  "css": "theme.css"
+}

@@ -64,12 +64,14 @@ fn workspace_row(action: WorkspaceAction) -> [bool; 3] {
         Read => [Y, Y, Y],
         Leave { last_owner: false } => [Y, Y, Y],
         Leave { last_owner: true } => [Y, Y, N],
-        Update | CreateSpace | ManageInvitations | ManageMember | ManageGroups => [N, Y, Y],
+        Update | CreateSpace | ManageInvitations | ManageMember | ManageGroups | ManagePlugins => {
+            [N, Y, Y]
+        }
         ManageOwner | Delete => [N, N, Y],
     }
 }
 
-const WORKSPACE_ACTIONS: [WorkspaceAction; 10] = {
+const WORKSPACE_ACTIONS: [WorkspaceAction; 11] = {
     use WorkspaceAction::*;
     [
         Read,
@@ -80,6 +82,7 @@ const WORKSPACE_ACTIONS: [WorkspaceAction; 10] = {
         ManageInvitations,
         ManageMember,
         ManageGroups,
+        ManagePlugins,
         ManageOwner,
         Delete,
     ]

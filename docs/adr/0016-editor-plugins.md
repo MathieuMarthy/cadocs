@@ -49,7 +49,7 @@ Rendering is not tied to the member's choice. A member's choice only controls wh
 
 **Loading.** Plugin files are served from the instance origin, so the CSP stays `'self'`. The editor builds its blocks, slash menu and shortcuts from an internal registry from step 14 on. That registry is not a public API until plugins ship.
 
-**Stage.** Plugins ship in V2. The safety net, the registry and the envelope node come in the MVP, because adding them later would require migrating content.
+**Stage.** Plugins ship in their own stage, before the rest of V2 ([ROADMAP.md](../ROADMAP.md#plugins)). The safety net, the registry and the envelope node come in the MVP, because adding them later would require migrating content.
 
 ## Consequences
 

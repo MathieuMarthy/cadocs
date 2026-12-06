@@ -62,6 +62,14 @@ Exit criteria met: each step's change has its tests in `COVERAGE.md`, the new ro
 
 Step 82's review found one fault, fixed there: with no relay an account could take a free address unproven and join, by id, the invitations later made for it. An invitation now names only an account that proved the address. Still left open, each in its note: a passkey login tells whether a credential id exists, the people search's limiter answers before its role check, and the smaller items listed in `docs/notes/` (none loses data or reaches past a permission).
 
+## Plugins
+
+Purpose, reached: plugins from an operator library (ADR 0016), released on their own before the rest of V2. Done in steps 83 to 91: the manifest, routes and tables (83, ADR 0034), the library and its files on the server (84), user plugins (85) and content plugins offered per workspace (86) on the server, the web loader and its public API (87), content blocks in the editor (88), the screens (89), built-in plugins and the authoring guide [PLUGINS.md](PLUGINS.md) (90), and the exit review (91). Lessons in `docs/notes/`, tests in [COVERAGE.md](COVERAGE.md), measures in [ARCHITECTURE.md](ARCHITECTURE.md#plugins-results).
+
+Exit criteria met: no plugin, withdrawn, removed from the disk or failing (at import, in its entry function or in its view), deletes content or breaks the editor, each with its end-to-end test; public pages (`script-src 'none'`), exports and search run no plugin code and carry only the block's `text`, `data` reaching the app's revisions alone; the plugin routes are in the permission matrix over REST; the binary is 21.05 MB and the MVP RSS thresholds hold.
+
+Step 91's review of the file serving, the block's `data`, public pages and the routes found no fault. Still left open, in the [web notes](notes/web.md#plugins): while a page of another workspace opens, the blocks of a plugin the first workspace offers may draw until the second's list comes in.
+
 ## V2
 
 Purpose: larger deployments and finer control.
@@ -74,9 +82,36 @@ Scope:
 - Public API tokens and webhooks
 - An MCP server on those tokens, so that an assistant such as Claude reads, searches and writes pages with a person's permissions, where the team sees and edits them (asked after V1.1). cadocs runs no model itself, so AI features stay out of scope
 - Page labels
-- Plugins from an operator library (ADR 0016): content plugins offered per workspace, user plugins such as themes and client-side exports enabled per user, built-in plugins embedded in the binary
 - Embeds through iframes, with an allow-list that fits the CSP
 - Attachment text extraction for search, if memory allows
+
+The PostgreSQL store comes last, so that every table of the stage is written once before it has two implementations.
+
+- [ ] Step 92: page labels. `page_labels`, labels on a page, a filter in the tree and in search.
+- [ ] Step 93: audit log, storage. `audit_log` table, entries written by the sensitive handlers, purge by a job.
+- [ ] Step 94: audit log, screen. The instance admin view with its filters.
+- [ ] Step 95: page restrictions, rules. Model, store and the rules of `cadocs-core` (ADR 0009: a restriction only narrows access).
+- [ ] Step 96: page restrictions, reading paths. Tree, search, WebSocket, and sockets closed through `access_changed`.
+- [ ] Step 97: page restrictions, the rest. Exports, public shares, backlinks, notifications, and the screen.
+- [ ] Step 98: API tokens. `api_tokens`, creation, scope, revocation, REST authentication.
+- [ ] Step 99: webhooks. `webhooks` table, signed payloads, delivery by a job with retries, the screen.
+- [ ] Step 100: MCP server on API tokens: read, search and write pages with the person's permissions.
+- [ ] Step 101: embeds through iframes with an allow-list that fits the CSP, likely as a built-in content plugin.
+- [ ] Step 102: attachment text extraction. Measure the memory first, and go further only if the thresholds hold.
+- [ ] Step 103: PostgreSQL, the store abstraction, with no change of behaviour on SQLite.
+- [ ] Step 104: PostgreSQL, the implementation, passing the same test suite.
+- [ ] Step 105: migration from SQLite to PostgreSQL, a tool, its documentation and its test.
+- [ ] Step 106: exit review. RSS thresholds on SQLite, permission matrix, security.
+
+Left open by earlier stages, to place among the steps above:
+
+- OIDC checked by hand against two real providers (the open exit criterion of V1).
+- OIDC beyond RS256 and for accounts with no password.
+- Keyboard moves in the tree.
+- A passkey login tells whether a credential id exists.
+- The people search's limiter answers before its role check.
+
+Steps 95 to 97 and 103 to 105 may be cut further once their specification is written.
 
 Exit criteria:
 

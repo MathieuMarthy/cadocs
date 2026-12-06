@@ -1,0 +1,11 @@
+{
+  "id": "progress",
+  "version": "1.0.0",
+  "family": "content",
+  "api": 1,
+  "name": { "en": "progress bar", "fr": "barre d'avancement" },
+  "js": "index.js",
+  "css": "style.css",
+  "kinds": ["bar"],
+  "enabled_by_default": true
+}

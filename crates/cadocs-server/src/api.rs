@@ -13,6 +13,7 @@ mod markdown;
 mod oidc;
 mod pages;
 mod passkeys;
+mod plugins;
 mod revisions;
 mod search;
 mod shares;
@@ -443,6 +444,7 @@ where
         .merge(auth::routes(state))
         .merge(oidc::routes(state))
         .merge(passkeys::routes(state))
+        .merge(plugins::routes(state))
         .merge(admin::routes(state))
         .merge(workspaces::routes(state))
         .merge(invitations::routes(state))

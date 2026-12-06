@@ -59,6 +59,7 @@ What a change to HTTP, sockets, sessions, administration or mail must know.
 - One task per socket does everything (`ws.rs`), since `Connection::next` takes `&mut self`: a blocked send stops that socket's reads, up to `CADOCS_PING_TIMEOUT_SECS`.
 - The `tungstenite` version must stay axum's, or the downcast behind `1009` stops matching (a test covers it). A frame far over the limit can lose its `1009` to a TCP reset.
 - `serve` flushes rooms before it waits on HTTP, and bounds that wait, or a stalled client holds up shutdown.
+- `shutdown_signal` registers `SIGTERM` and `SIGINT` when called, before the bind: as an `async fn` it ran on its first poll, after the bind, and a stop sent between `listening` and that poll killed the process (step 89, `cli.rs`).
 
 ## Events
 
@@ -146,3 +147,13 @@ What a change to HTTP, sockets, sessions, administration or mail must know.
 - `api/imports.rs` reuses `Archive`, `parse` and `fill` of `markdown.rs`, and `exports::run` for the job (shared map, slots and turn; `Progress::Imported`). All page rows are made first with `pages::add`, so relative links between files resolve to ids (`Unbundle` takes the folder of the file and that map), then each is filled. A failure or a panic discards every id made, as a copy does.
 - Left open: an attachment over the upload limit or the quota is found only by the job, after the rows are made (`failed`, not `413`); a restart mid-job leaves the pages made.
 - Deflated zips (ADR 0029): `Archive::open` bounds the packed sizes by the zip and the unpacked ones by `CADOCS_MAX_IMPORT_MB`. Names and folders are read from the raw bytes: `filename().as_str()` and `ZipEntry::dir` fail without the UTF-8 flag, which macOS and others leave off. Names in another code page (old Windows tools) are still skipped.
+
+## Plugin library (step 84, ADR 0034)
+
+- `plugins::Library::load::<BuiltinPlugins>(data/plugins)` runs once in `main`, before the router, and goes into `AppState::plugins` (empty by default, as in a test that sets nothing). `tests/common` loads the data folder's `plugins/` with `BuiltinFixtures` (`tests/builtin-plugins/`) standing for the built-in ones, so a test installs a plugin by writing its folder before `start_in`.
+- Built-in plugins live in `crates/cadocs-server/plugins/<id>/<version>/`, embedded by `rust-embed` (step 90: `sepia`, `text-export`, `progress`, described in [PLUGINS.md](../PLUGINS.md)). It sits under `crates/`, which the Dockerfile already copies. Integration tests never see them: `tests/common` loads `BuiltinFixtures` in their place, while the release binary the e2e tests run carries them.
+- The library keeps every valid version, flagged `serving` for the highest of each id, so an older version's files still serve. Lookups are linear: a library is a handful of plugins.
+- `GET /plugins/{id}/{version}/{*path}` sits outside `/api`, so `assets.rs` and the web router leave `plugins` to the server. Every refusal is a `404`, the missing session included. The path is checked as decoded by axum (`%2e%2e` is `..`), then canonicalized and kept inside the version's canonical folder, so a link that leaves it is a `404`. Disk files stream through `ReaderStream`, built-in ones come from the binary.
+- Later steps (85, 86) read `state.plugins.plugins()` for the serving versions, filtered by family.
+- Step 85: the user plugin choices are two `AccountStore` methods (no new store trait, so no new bounds), and the routes live in `api/plugins.rs`, where step 86 adds the workspace ones. `tests/builtin-plugins/night` is a built-in user plugin, off by default, which every test server has: the upgrade test chooses it.
+- Step 86: the workspace plugin methods are on `WorkspaceStore`. `offered_plugins` gives the offered ids with the caller's choice and whether they may manage, which `PUT` reads first so the role comes before the installed check. `plugins.changed` is an event with no space and no user, so every socket of the workspace gets it, even one that reads no space. `tests/builtin-plugins/hello` is the built-in content plugin of every test server.

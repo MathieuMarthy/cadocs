@@ -591,6 +591,24 @@ export const fr: Catalogue = {
   "shortcuts.outdent": "désindenter",
   "shortcuts.leaveCode": "quitter un bloc de code vers le contrôle suivant",
 
+  "plugins.failed": "le plugin {name} a rencontré une erreur",
+  "plugins.title": "plugins",
+  "plugins.none": "aucun plugin n'est installé. l'opérateur les ajoute au dossier de données.",
+  "plugins.user": "utilisateur",
+  "plugins.content": "contenu",
+  "plugins.builtin": "intégré",
+  "plugins.userHint": "thèmes, exports et boutons, rien que pour vous. un changement s'applique au prochain chargement de l'application.",
+  "plugins.noUser": "aucun plugin utilisateur n'est installé.",
+  "plugins.use": "utiliser",
+  "plugins.useOf": "utiliser {name}",
+  "plugins.workspaceHint": "les plugins de contenu ajoutent des blocs aux pages. un plugin retiré laisse le texte de ses blocs.",
+  "plugins.noneOffered": "aucun plugin de contenu n'est proposé.",
+  "plugins.noContent": "aucun plugin de contenu n'est installé.",
+  "plugins.offer": "proposer",
+  "plugins.offerOf": "proposer {name}",
+  "plugins.mine": "dans mon menu slash",
+  "plugins.mineOf": "{name} dans mon menu slash",
+
   "news.title": "nouveautés de {version}",
   "news.close": "fermer",
   "news.features": "fonctionnalités",
@@ -622,4 +640,7 @@ export const fr: Catalogue = {
     "les nouveautés listent toutes les versions que vous avez manquées, pas seulement la dernière.",
   "news.0.3.2.fix.userMenu": "votre nom dans la barre latérale reste lisible sous le pointeur.",
   "news.0.3.2.fix.toggle": "un bloc repliable cliqué plusieurs fois de suite ne disparaît plus.",
+  "news.0.3.3.feature.plugins":
+    "des plugins : l'opérateur les installe, un admin de l'espace de travail propose des blocs de contenu, et chacun choisit les siens dans son compte.",
+  "news.0.3.3.feature.builtin": "trois plugins sont fournis : un thème sépia, un export en texte brut et une barre d'avancement.",
 };

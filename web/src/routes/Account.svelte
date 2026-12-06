@@ -1,10 +1,12 @@
 <script module lang="ts">
   /** The sections of the person's settings, each at `/account/<section>` (step 79). */
-  export const SECTIONS = ["profile", "security", "preferences", "notifications", "delete"] as const;
+  export const SECTIONS = ["profile", "security", "preferences", "notifications", "plugins", "delete"] as const;
   export type Section = (typeof SECTIONS)[number];
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import Confirm from "../components/Confirm.svelte";
   import Field from "../components/Field.svelte";
   import Select from "../components/Select.svelte";
@@ -17,6 +19,7 @@
   import { app, mailFeatures, signOut, updateUser } from "../lib/session.svelte";
   import { currentLanguage, type Key, LANGUAGES, t } from "../lib/i18n";
   import { notify } from "../lib/notice.svelte";
+  import { type Installed, labelOf } from "../lib/plugins.svelte";
   import { route } from "../lib/router.svelte";
   import { ORDER, setTheme, theme, type Theme } from "../lib/theme.svelte";
 
@@ -27,6 +30,7 @@
     security: "account.security",
     preferences: "account.preferences",
     notifications: "account.notificationsAll",
+    plugins: "plugins.title",
     delete: "account.delete",
   };
 
@@ -358,6 +362,27 @@
       }),
     );
     if (done) passkeys = passkeys.filter((other) => other.id !== key.id);
+  }
+
+  // User plugins: a choice applies the next time the app loads, as loaded code cannot be taken back.
+  let plugins = $state<Installed[] | null>(null);
+  const pluginForm = new Form();
+  $effect(() => {
+    // Only the section is tracked: a failed load is not retried by its own busy state.
+    if (section !== "plugins") return;
+    untrack(() => {
+      if (plugins !== null) return;
+      void pluginForm.run(async () => {
+        ({ plugins } = await api<{ plugins: Installed[] }>("GET", "/me/plugins"));
+      });
+    });
+  });
+
+  async function choosePlugin(plugin: Installed, input: HTMLInputElement) {
+    const enabled = input.checked;
+    const done = await pluginForm.run(() => api("PUT", `/me/plugins/${plugin.id}`, { enabled }));
+    if (done) plugin.enabled = enabled;
+    else input.checked = !enabled;
   }
 
   const removal = new Form();
@@ -764,6 +789,30 @@
           {:else if mail === false}
             <p class="meta">{t("account.notificationsNoMail")}</p>
           {/if}
+        </section>
+      {:else if section === "plugins"}
+        <section aria-labelledby="plugins-heading">
+          <h2 id="plugins-heading">{t("plugins.title")}</h2>
+          <p class="meta">{t("plugins.userHint")}</p>
+          {#if pluginForm.problem}<p class="problem" role="alert">{pluginForm.problem}</p>{/if}
+          {#if plugins?.length === 0}<p class="meta">{t("plugins.noUser")}</p>{/if}
+          <ul class="records">
+            {#each plugins ?? [] as plugin (plugin.id)}
+              <li class="record">
+                <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span></div>
+                <label class="check">
+                  <input
+                    type="checkbox"
+                    checked={plugin.enabled}
+                    disabled={pluginForm.busy}
+                    aria-label={t("plugins.useOf", { name: labelOf(plugin.name) })}
+                    onchange={(event) => void choosePlugin(plugin, event.currentTarget)}
+                  />
+                  <span>{t("plugins.use")}</span>
+                </label>
+              </li>
+            {/each}
+          </ul>
         </section>
       {:else}
         <section aria-labelledby="delete-heading">

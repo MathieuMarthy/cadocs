@@ -819,3 +819,53 @@ async fn empty_page_zip() -> Vec<u8> {
     writer.write_entry_whole(entry, b"").await.unwrap();
     writer.close().await.unwrap()
 }
+
+/// The two content plugin rows: admins and owners choose what the workspace offers, every member
+/// enables an offered plugin for themselves, and a stranger finds nothing (Plugins stage).
+#[tokio::test]
+async fn content_plugin_actions_follow_the_matrix_over_rest() {
+    let (api, ada) = logged_in().await;
+    let ws = api.first_workspace().await;
+    let mut logins = vec![("owner", ada.clone())];
+    for (n, role) in ["member", "admin"].into_iter().enumerate() {
+        let id = format!("11111111-0000-7000-8000-00000000000{n}");
+        let login = api
+            .add_member(&ws, &id, &format!("{role}@example.org"), role)
+            .await;
+        logins.push((role, login));
+    }
+    let stranger = api
+        .add_and_login("22222222-0000-7000-8000-000000000001", "eve@example.org")
+        .await;
+    logins.push(("stranger", stranger));
+    // `hello` is the content plugin built into the test binary.
+    let offer = format!("/workspaces/{ws}/plugins/hello");
+    let mine = format!("{offer}/me");
+
+    for (role, login) in &logins {
+        let (read, manage) = match *role {
+            "stranger" => (404, 404),
+            "member" => (200, 403),
+            _ => (200, 204),
+        };
+        let got = api.raw("PUT", &offer, &ada.headers(), b"").await;
+        assert_eq!(got.status, 204, "{got:?}");
+
+        let got = api.get(login, &format!("/workspaces/{ws}/plugins")).await;
+        assert_eq!(got.status, read, "{role} lists: {got:?}");
+        let body = json!({ "enabled": true });
+        let got = api.send("PUT", &mine, &login.headers(), body).await;
+        let want = if read == 200 { 204 } else { 404 };
+        assert_eq!(got.status, want, "{role} enables for themselves: {got:?}");
+
+        let got = api.raw("DELETE", &offer, &login.headers(), b"").await;
+        assert_eq!(got.status, manage, "{role} withdraws: {got:?}");
+        let got = api.raw("PUT", &offer, &login.headers(), b"").await;
+        assert_eq!(got.status, manage, "{role} offers: {got:?}");
+        // The role comes before the id.
+        let missing = format!("/workspaces/{ws}/plugins/missing");
+        let want = if manage == 204 { 404 } else { manage };
+        let got = api.raw("PUT", &missing, &login.headers(), b"").await;
+        assert_eq!(got.status, want, "{role} offers a missing plugin: {got:?}");
+    }
+}

@@ -11,19 +11,20 @@ import { t } from "../lib/i18n";
 
 type Props = SuggestionProps<SlashCommand, SlashCommand>;
 
-export const SlashMenu = Extension.create<{ commands: SlashCommand[] }>({
+export const SlashMenu = Extension.create<{ commands: () => SlashCommand[] }>({
   name: "slashMenu",
 
   addOptions() {
-    return { commands: [] };
+    return { commands: () => [] };
   },
 
   addProseMirrorPlugins() {
     const { commands } = this.options;
-    // Some commands only apply where the caret is, as those of a table.
+    // Some commands only apply where the caret is, as those of a table. Plugins add theirs as
+    // the workspace offers them, so the list is read each time.
     const find = (editor: Props["editor"], query: string) =>
       findCommands(
-        commands.filter((command) => !command.when || command.when(editor)),
+        commands().filter((command) => !command.when || command.when(editor)),
         query,
       );
     return [

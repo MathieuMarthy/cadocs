@@ -9,8 +9,8 @@ use super::accounts::{INSERT_SESSION, membership, select_memberships};
 use super::{BEGIN_WRITE, SqliteStore, mentions, search};
 use crate::{
     Invitation, InvitationPreview, InvitedUser, Invitee, MAX_SLUG_CHARS, Member, Membership,
-    NewInvitation, NewSession, NewWorkspace, PendingInvitation, StoreError, Workspace,
-    WorkspaceChanges, WorkspaceStore,
+    NewInvitation, NewSession, NewWorkspace, OfferedPlugins, PendingInvitation, StoreError,
+    Workspace, WorkspaceChanges, WorkspaceStore,
 };
 
 const SELECT_WORKSPACE: &str =
@@ -95,12 +95,12 @@ fn check(role: Option<WorkspaceRole>, action: WorkspaceAction) -> Result<(), Sto
     }
 }
 
-pub(super) async fn authorize(
+/// The role of `actor`, `None` unless an enabled member.
+async fn enabled_role(
     conn: &mut SqliteConnection,
     workspace_id: &str,
     actor: &str,
-    action: WorkspaceAction,
-) -> Result<(), StoreError> {
+) -> Result<Option<WorkspaceRole>, StoreError> {
     let role: Option<String> = sqlx::query_scalar(
         "SELECT m.role FROM workspace_members m JOIN users u ON u.id = m.user_id
          WHERE m.workspace_id = ?1 AND m.user_id = ?2 AND u.disabled_at IS NULL",
@@ -109,7 +109,16 @@ pub(super) async fn authorize(
     .bind(actor)
     .fetch_optional(conn)
     .await?;
-    check(role.as_deref().and_then(WorkspaceRole::parse), action)
+    Ok(role.as_deref().and_then(WorkspaceRole::parse))
+}
+
+pub(super) async fn authorize(
+    conn: &mut SqliteConnection,
+    workspace_id: &str,
+    actor: &str,
+    action: WorkspaceAction,
+) -> Result<(), StoreError> {
+    check(enabled_role(conn, workspace_id, actor).await?, action)
 }
 
 /// Whether `actor` may give `user_id` the role `next`, or remove them with `None`. Only enabled
@@ -752,5 +761,97 @@ impl WorkspaceStore for SqliteStore {
         let memberships = select_memberships(&mut *tx, user_id, None, -1).await?;
         tx.commit().await?;
         Ok(memberships)
+    }
+
+    async fn offered_plugins(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+    ) -> Result<OfferedPlugins, StoreError> {
+        let mut conn = self.reader.acquire().await?;
+        let role = enabled_role(&mut conn, workspace_id, user_id).await?;
+        check(role, WorkspaceAction::Read)?;
+        let offered = sqlx::query_as(
+            "SELECT w.plugin_id, m.enabled FROM workspace_plugins w
+             LEFT JOIN member_plugins m ON m.workspace_id = w.workspace_id
+                 AND m.plugin_id = w.plugin_id AND m.user_id = ?2
+             WHERE w.workspace_id = ?1",
+        )
+        .bind(workspace_id)
+        .bind(user_id)
+        .fetch_all(&mut *conn)
+        .await?;
+        Ok(OfferedPlugins {
+            manage: workspace_allows(role, WorkspaceAction::ManagePlugins),
+            offered,
+        })
+    }
+
+    async fn offer_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+        now: i64,
+    ) -> Result<(), StoreError> {
+        let mut tx = self.writer.begin_with(BEGIN_WRITE).await?;
+        authorize(&mut tx, workspace_id, actor, WorkspaceAction::ManagePlugins).await?;
+        sqlx::query(
+            "INSERT INTO workspace_plugins (workspace_id, plugin_id, created_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(workspace_id)
+        .bind(plugin_id)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn withdraw_plugin(
+        &self,
+        workspace_id: &str,
+        actor: &str,
+        plugin_id: &str,
+    ) -> Result<bool, StoreError> {
+        let mut tx = self.writer.begin_with(BEGIN_WRITE).await?;
+        authorize(&mut tx, workspace_id, actor, WorkspaceAction::ManagePlugins).await?;
+        let done =
+            sqlx::query("DELETE FROM workspace_plugins WHERE workspace_id = ?1 AND plugin_id = ?2")
+                .bind(workspace_id)
+                .bind(plugin_id)
+                .execute(&mut *tx)
+                .await?;
+        tx.commit().await?;
+        Ok(done.rows_affected() > 0)
+    }
+
+    async fn set_member_plugin(
+        &self,
+        workspace_id: &str,
+        user_id: &str,
+        plugin_id: &str,
+        enabled: bool,
+        now: i64,
+    ) -> Result<bool, StoreError> {
+        let mut tx = self.writer.begin_with(BEGIN_WRITE).await?;
+        authorize(&mut tx, workspace_id, user_id, WorkspaceAction::Read).await?;
+        let done = sqlx::query(
+            "INSERT INTO member_plugins (workspace_id, plugin_id, user_id, enabled, updated_at)
+             SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS (
+                 SELECT 1 FROM workspace_plugins WHERE workspace_id = ?1 AND plugin_id = ?2)
+             ON CONFLICT (workspace_id, plugin_id, user_id)
+             DO UPDATE SET enabled = ?4, updated_at = ?5",
+        )
+        .bind(workspace_id)
+        .bind(plugin_id)
+        .bind(user_id)
+        .bind(enabled)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(done.rows_affected() > 0)
     }
 }

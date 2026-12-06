@@ -11,6 +11,7 @@ use cadocs_server::assets::WebAssets;
 use cadocs_server::cli::{self, Command};
 use cadocs_server::config::{Config, FileStoreConfig};
 use cadocs_server::memory;
+use cadocs_server::plugins::{BuiltinPlugins, Library};
 use cadocs_server::session::{new_password_reset, setup_link};
 use cadocs_server::{AppState, backup, data_dir, privileges, serve, start_jobs};
 use cadocs_store::{AccountStore, DocStore, SqliteStore};
@@ -194,6 +195,9 @@ async fn run(config: Config) -> anyhow::Result<()> {
     state.workspace_creation = config.workspace_creation;
     state.registration = config.registration;
     state.oidc = config.oidc.into();
+    state.plugins = Arc::new(Library::load::<BuiltinPlugins>(
+        &config.data_dir.join("plugins"),
+    ));
     if let Some(smtp) = config.mail {
         let relay = format!("{}:{}", smtp.host, smtp.port);
         let mailer = Arc::new(SmtpMailer::new(smtp)?);
@@ -205,6 +209,8 @@ async fn run(config: Config) -> anyhow::Result<()> {
     tokio::spawn(return_freed_memory(registry));
     start_jobs(&state, config.jobs);
 
+    // Before the bind: a stop sent once the port answers must find its handler.
+    let stop = shutdown_signal()?;
     let listener = TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("cannot listen on {}", config.bind))?;
@@ -214,7 +220,7 @@ async fn run(config: Config) -> anyhow::Result<()> {
         let link = setup_link(&state.http.public_url, &state.setup_code);
         tracing::warn!("first-run setup is pending: open {link} to create the first account");
     }
-    serve::<_, _, WebAssets>(listener, state, shutdown_signal()).await
+    serve::<_, _, WebAssets>(listener, state, stop).await
 }
 
 /// The second factor needs a relay: without one it is not asked for, which the operator must
@@ -240,13 +246,17 @@ async fn return_freed_memory<S: DocStore>(registry: DocRegistry<S>) {
     }
 }
 
-async fn shutdown_signal() {
+/// Listens from the call, not from the first poll, which comes after the bind.
+fn shutdown_signal() -> anyhow::Result<impl Future<Output = ()>> {
     use tokio::signal::unix::{SignalKind, signal};
 
-    let mut terminate = signal(SignalKind::terminate()).expect("cannot listen for SIGTERM");
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        _ = terminate.recv() => {}
-    }
-    tracing::info!("shutting down");
+    let mut terminate = signal(SignalKind::terminate()).context("cannot listen for SIGTERM")?;
+    let mut interrupt = signal(SignalKind::interrupt()).context("cannot listen for SIGINT")?;
+    Ok(async move {
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = terminate.recv() => {}
+        }
+        tracing::info!("shutting down");
+    })
 }
