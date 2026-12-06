@@ -1,0 +1,9 @@
+# Guide
+
+What a change to the user guide in `guide/` must know. Its writing rules are in [guide/CLAUDE.md](../../guide/CLAUDE.md).
+
+- **VitePress 2.0 alpha (step G1).** `vitepress` 1.6.4, the last stable release, pulls Vite 5, which `npm audit` reports high (GHSA-4w7w-66w2-5vf9 and others, dev server only), with no fix in the 1.x line. 2.0.0-alpha.21 runs on Vite 8 like `web/` and audits clean. Pinned exactly, as an alpha may change its API: read its changelog before raising it.
+- **Theme.** `.vitepress/theme/index.ts` extends `vitepress/theme-without-fonts` (the default theme would preload Inter), imports `web/src/tokens.css` itself, so the guide follows the app's colors with no copy, and the IBM Plex faces of `web/src/fonts.ts` (latin only). `brut.css` maps VitePress's `--vp-*` variables to the tokens. `tokens.css` picks light or dark through `light-dark()`, so `brut.css` sets `color-scheme` from VitePress's `.dark` class. The dev server needs `server.fs.allow: [".."]` to serve files outside `guide/` (403 without it); the build does not.
+- **Includes.** `<!--@include: ../../docs/OPERATIONS.md#server-->` takes a section by heading slug, without its heading line (VitePress starts after it, so a `{2,}` range would cut the first line of content); an unknown slug fails the build. Left open for step G5: a relative link inside an included section (`[ARCHITECTURE.md](ARCHITECTURE.md#...)` in Collaboration) renders as `./ARCHITECTURE` and fails the build as a dead link. Including such a section needs those links turned into GitHub links, by a markdown-it rule in the config or in `docs/` itself.
+- **Pages.** Every `.md` under `guide/` is a page, except what `srcExclude` lists in the config: `CLAUDE.md`, whose include example would otherwise run and fail.
+- **Dead links** fail the build by default (`ignoreDeadLinks` unset). Checked in G1 by adding one: `Error: 1 dead link(s) found.`

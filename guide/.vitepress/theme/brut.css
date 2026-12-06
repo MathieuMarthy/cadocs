@@ -1,0 +1,81 @@
+/* VitePress's default theme in Brut: its variables mapped to web/src/tokens.css (docs/DESIGN_SYSTEM.md). */
+
+/* tokens.css picks light or dark through color-scheme; VitePress marks dark mode with `.dark`. */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+:root, .dark {
+  --vp-font-family-base: var(--font-sans);
+  --vp-font-family-mono: var(--font-mono);
+
+  --vp-c-bg: var(--bg);
+  --vp-c-bg-alt: var(--panel);
+  --vp-c-bg-elv: var(--bg);
+  --vp-c-bg-soft: var(--panel);
+  --vp-c-text-1: var(--ink);
+  --vp-c-text-2: var(--muted);
+  --vp-c-text-3: var(--muted);
+  --vp-c-divider: var(--line);
+  --vp-c-border: var(--line);
+  --vp-c-gutter: var(--line);
+
+  --vp-c-brand-1: var(--accent-text);
+  --vp-c-brand-2: var(--accent-text);
+  --vp-c-brand-3: var(--accent);
+  --vp-c-brand-soft: var(--mark);
+
+  --vp-code-bg: var(--panel);
+  --vp-code-block-bg: var(--panel);
+  --vp-code-color: var(--ink);
+
+  --vp-button-brand-bg: var(--ink);
+  --vp-button-brand-text: var(--bg);
+  --vp-button-brand-border: var(--ink);
+  --vp-button-brand-hover-bg: var(--ink-2);
+  --vp-button-brand-hover-text: var(--bg);
+  --vp-button-brand-hover-border: var(--ink-2);
+  --vp-button-brand-active-bg: var(--ink);
+  --vp-button-brand-active-text: var(--bg);
+  --vp-button-alt-bg: var(--bg);
+  --vp-button-alt-text: var(--ink);
+  --vp-button-alt-border: var(--ink);
+  --vp-button-alt-hover-bg: var(--panel);
+  --vp-button-alt-hover-text: var(--ink);
+  --vp-button-alt-hover-border: var(--ink);
+
+  --vp-home-hero-name-color: var(--ink);
+  --vp-shadow-1: none;
+  --vp-shadow-2: none;
+  --vp-shadow-3: var(--shadow-offset);
+  --vp-shadow-4: var(--shadow-offset);
+  --vp-shadow-5: var(--shadow-offset);
+}
+
+/* No rounded corners, no blur, no gradient. */
+*, *::before, *::after { border-radius: 0 !important; }
+.aside-curtain { background: var(--vp-c-bg); }
+
+::selection { background: var(--selection); color: var(--selection-ink); }
+
+/* Interface in mono, content in sans; headings in mono 600. */
+.VPNav, .VPSidebar, .VPLocalNav, .VPDocAsideOutline, .VPDocFooter, .VPButton {
+  font-family: var(--font-mono);
+}
+.vp-doc h1, .vp-doc h2, .vp-doc h3, .vp-doc h4, .VPHomeHero .name, .VPHomeHero .text, .VPFeature .title {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.vp-doc { font-size: 17px; line-height: 1.7; }
+.vp-doc h2 { border-top-color: var(--line); }
+
+/* The logo: the name, then the editor's caret. */
+.VPNavBarTitle .title::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1.2em;
+  margin-left: 0.1em;
+  background: var(--accent);
+  vertical-align: middle;
+}

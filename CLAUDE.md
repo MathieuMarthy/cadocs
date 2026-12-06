@@ -16,6 +16,7 @@ npm --prefix web run test:e2e                       # after the two builds: it r
 docker build -t cadocs .                            # the image, as releases build it (.github/workflows/release.yml)
 cargo deny check                                    # advisories, licenses, sources (deny.toml), as CI runs it
 bench/rss.sh build && bench/rss.sh run              # RAM benchmark, about 12 minutes, results in target/bench
+npm --prefix guide ci && npm --prefix guide run build   # user guide (ADR 0035), fails on a dead link; rules in guide/CLAUDE.md
 ```
 
 Run it with `CADOCS_PUBLIC_URL=http://127.0.0.1:3000 target/release/cadocs`. The first visit offers first-run setup. For front end work, set `CADOCS_PUBLIC_URL` to the Vite address (`http://localhost:5173`), run the server, then `npm --prefix web run dev`, which proxies `/ws` and `/api` to it.
@@ -64,3 +65,4 @@ What later steps must know, by topic. Read the file of the code you touch, and a
 - [docs/notes/web.md](docs/notes/web.md): front end, browser and end-to-end tests.
 - [docs/notes/benchmark.md](docs/notes/benchmark.md): benchmark rules and measures.
 - [docs/notes/ci.md](docs/notes/ci.md): GitHub workflows, pins, cargo-deny.
+- [docs/notes/guide.md](docs/notes/guide.md): the user guide, VitePress, theme, includes.

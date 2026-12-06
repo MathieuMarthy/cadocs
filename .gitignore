@@ -1,6 +1,7 @@
 /target
 node_modules/
 dist/
+/guide/.vitepress/cache/
 /data/
 *.db
 *.db-shm
