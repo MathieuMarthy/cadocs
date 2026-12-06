@@ -149,6 +149,7 @@ What a change to the front end or its tests must know.
 - `e2e/plugins.spec.ts` installs plugins by writing folders in `server.dataDir/plugins`, then `server.restart()`. The `errors` fixture fails on an uncaught error, so each failure in it proves it was caught. Its first `goto` sometimes aborts with Helium's double load (about one run in fifteen), as other specs.
 - Step 90: the built-in plugins are in every e2e server, off by default for users and not offered to workspaces, so they change no other spec; an admin list counts them. The screens walk uses them as its fixtures. `slider.fill` on the progress block's range sends `input` and `change`.
 - Step 89: the three screens read the plugin lists themselves, with no shared component. A user plugin chosen in the account applies on the next load (code run stays in the tab). In the workspace settings, one's own choice reloads `loadContentPlugins`, since no event carries it; an offer or a withdraw reaches the tab through `plugins.changed`. Each checkbox has an `aria-label` holding the plugin's name around its visible word.
+- Left open (step 91): `blockOf` checks the offers of the workspace whose `Nav` last loaded them, not those of the page shown, so while a page of another workspace opens, a plugin offered in the first may draw its blocks there until the second's list comes in. The code is the operator's own, so this bends the offer rule without reaching past a permission.
 
 ## Notifications
 

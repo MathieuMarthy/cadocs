@@ -3,7 +3,7 @@
 // the editor. Content plugins draw their blocks while the workspace offers them (step 88). The
 // `errors` fixture fails a test on any uncaught error, so each failure is caught.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
@@ -191,8 +191,8 @@ async function typeAt(page: Page, text: string, key: "Home" | "End", typed = "")
   await page.keyboard.type(typed);
 }
 
-/** Two content plugins: a counter whose view writes, and one whose view throws. */
-async function contentLibrary(server: TestServer) {
+/** A content plugin whose view writes. */
+function installCounter(server: TestServer) {
   install(server, "counter", { family: "content", js: "index.js", kinds: ["clicks"], enabled_by_default: true }, {
     "index.js": `export default function (cadocs) {
       cadocs.block({
@@ -213,6 +213,11 @@ async function contentLibrary(server: TestServer) {
       });
     }`,
   });
+}
+
+/** Content plugins: a counter whose view writes, one whose view throws, and one that migrates. */
+async function contentLibrary(server: TestServer) {
+  installCounter(server);
   install(server, "faulty", { family: "content", js: "index.js", kinds: ["oops"], enabled_by_default: true }, {
     "index.js": `export default function (cadocs) {
       cadocs.block({
@@ -342,6 +347,35 @@ quickRevisions("a content block shows while offered, and stays intact once withd
   await page.keyboard.press("Enter");
   await page.keyboard.type("/tally");
   await expect(commands(page).getByRole("option")).toHaveCount(0);
+});
+
+test("a block whose plugin is no longer installed shows its text and stays intact", async ({ page, server }) => {
+  await contentLibrary(server);
+  const id = await server.page("missing");
+  await asOwner(page, server);
+  await page.goto(`${server.url}/?page=${id}`);
+  await editor(page).click();
+  await page.keyboard.type("first");
+  await page.keyboard.press("Enter");
+  await insert(page, "click");
+  const counter = editor(page).getByRole("button", { name: /^count: / });
+  await counter.click();
+  await expect(counter).toHaveText("count: 1");
+
+  // The operator removes it from the disk: the block shows its text, and the page still edits.
+  rmSync(join(server.dataDir, "plugins", "counter"), { recursive: true });
+  await server.restart();
+  await page.reload();
+  await expect(editor(page).locator(".plugin-fallback")).toHaveText("1 clicks");
+  await typeAt(page, "first", "End", " kept");
+  await expect(editor(page)).toContainText("first kept");
+
+  // Installed again, the workspace still offers it, and the block comes back with its data.
+  installCounter(server);
+  await server.restart();
+  await page.reload();
+  await expect(editor(page).getByRole("button", { name: "count: 1" })).toBeEnabled();
+  await expect(editor(page)).toContainText("first kept");
 });
 
 // The built-in plugins are the fixtures of this walk: what the binary ships is what it tests.
