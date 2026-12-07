@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",
-    "preview": "vitepress preview"
+    "preview": "vitepress preview",
+    "screens": "node scripts/screens.ts"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",

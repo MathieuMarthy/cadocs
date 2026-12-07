@@ -17,6 +17,7 @@ docker build -t cadocs .                            # the image, as releases bui
 cargo deny check                                    # advisories, licenses, sources (deny.toml), as CI runs it
 bench/rss.sh build && bench/rss.sh run              # RAM benchmark, about 12 minutes, results in target/bench
 npm --prefix guide ci && npm --prefix guide run build   # user guide (ADR 0035), fails on a dead link; rules in guide/CLAUDE.md
+npm --prefix guide run screens                          # after the release build: the guide's screenshots, never beside an e2e run
 ```
 
 Run it with `CADOCS_PUBLIC_URL=http://127.0.0.1:3000 target/release/cadocs`. The first visit offers first-run setup. For front end work, set `CADOCS_PUBLIC_URL` to the Vite address (`http://localhost:5173`), run the server, then `npm --prefix web run dev`, which proxies `/ws` and `/api` to it.

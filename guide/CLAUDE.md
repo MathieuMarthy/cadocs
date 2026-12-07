@@ -5,6 +5,7 @@ The user guide of cadocs, a VitePress site (ADR 0035). `docs/` is the design, fo
 ```bash
 npm --prefix guide ci && npm --prefix guide run build   # fails on a dead link
 npm --prefix guide run dev                              # prints its address, 5173 unless web's dev server holds it
+npm --prefix guide run screens                          # after the release build: retakes public/screens/, never beside an e2e run
 ```
 
 ## Audience
@@ -22,7 +23,7 @@ Plain English, second person, present tense. Short sentences. The interface's ow
 - One task per page, titled with the task (`Back up and restore`), under its section's folder: `install/`, `configure/`, `operate/`, `administer/`, `use/`, `extend/`. Each section has an `index.md` that says what it covers and links its pages, and an entry in the sidebar of `.vitepress/config.ts`.
 - A page opens with one paragraph: who it is for and what they get at the end. Then what they need, then numbered steps, each with the command or screen and what they should see. It ends with what to do when it fails, if anything usually does.
 - Every command and example is run before it is written down, against the current binary.
-- Screenshots come from the script of step G3, never by hand.
+- Screenshots come from `scripts/screens.ts`, never by hand. A new one is an entry of its `screens`, named after what it shows, and the page shows both themes: `![what it shows](/screens/<name>-light.png){.light-only}` then the same with `-dark` and `{.dark-only}`. The step that changes a screen retakes them.
 
 ## One source per fact
 

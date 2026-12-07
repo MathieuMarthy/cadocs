@@ -31,3 +31,14 @@ features:
     details: Write and install plugins.
     link: /extend/
 ---
+
+<div class="home-screen">
+
+## A page in cadocs
+
+The sidebar holds the spaces of your workspace and the tree of their pages. The page you open takes the rest: headings, task lists, tables, code. Everyone who opens it edits the same text at the same time, and the top bar shows synced once your changes are saved, with the number of people on the page.
+
+![A page open in cadocs, with the tree of its space beside it](/screens/page-light.png){.light-only}
+![A page open in cadocs, with the tree of its space beside it](/screens/page-dark.png){.dark-only}
+
+</div>

@@ -1,0 +1,94 @@
+// Captures the guide's screenshots from the release binary (step G3): a temporary server, a
+// workspace seeded over the API, then each screen of `screens` in light and dark, written to
+// `public/screens/<name>-<theme>.png`. Run it after the release build, never beside an e2e run.
+
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import { TestServer } from "../../web/e2e/server.ts";
+
+// Playwright comes from web's install, which the e2e tests need anyway.
+const web = resolve(import.meta.dirname, "../../web");
+const { chromium } = createRequire(`${web}/package.json`)("@playwright/test");
+const out = resolve(import.meta.dirname, "../public/screens");
+
+const WELCOME = `# Welcome
+
+This space holds what the team needs on its first day.
+
+## Before you start
+
+- [x] Get an account from your workspace admin
+- [x] Set your language and theme in your account
+- [ ] Read the release checklist
+
+## Who to ask
+
+| Topic | Person |
+| --- | --- |
+| Access | Ada |
+| Releases | Grace |
+
+\`\`\`sh
+docker compose up -d
+\`\`\`
+`;
+
+const server = await TestServer.start();
+try {
+  const { token, csrf, spaceId, workspaceId } = await server.session();
+  await server.call("PATCH", `/workspaces/${workspaceId}`, { name: "Acme" });
+  await server.call("PATCH", `/spaces/${spaceId}`, { name: "Handbook" });
+  /** A page from Markdown, through the same import the interface offers. */
+  const markdown = async (text: string, parent?: string) => {
+    const query = parent ? `?parent_id=${parent}` : "";
+    const response = await fetch(`${server.url}/api/v1/spaces/${spaceId}/import${query}`, {
+      method: "POST",
+      headers: { "content-type": "text/markdown", cookie: `session=${token}`, "x-csrf-token": csrf },
+      body: text,
+    });
+    if (!response.ok) throw new Error(`import: ${response.status} ${await response.text()}`);
+    return (await response.json()).id as string;
+  };
+  const welcome = await markdown(WELCOME);
+  await markdown("# Release checklist\n\nWhat to check before a tag.\n", welcome);
+  await markdown("# Tools\n\nWhere each tool lives.\n", welcome);
+  await markdown("# Meeting notes\n\nOne page per week.\n");
+
+  /** Each screen opens itself and waits until it is what the guide shows. */
+  const screens: Record<string, (page: Page) => Promise<void>> = {
+    page: async (page) => {
+      await page.goto(`${server.url}/?page=${welcome}`);
+      await page.getByRole("navigation", { name: "spaces" }).getByText("Meeting notes").waitFor();
+      await page.locator(".tiptap table").waitFor();
+    },
+  };
+
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    for (const theme of ["light", "dark"]) {
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 2,
+        locale: "en-US",
+        colorScheme: theme,
+      });
+      await context.addCookies([{ name: "session", value: token, url: server.url }]);
+      const page = await context.newPage();
+      for (const [name, open] of Object.entries(screens)) {
+        await open(page);
+        await page.screenshot({ path: `${out}/${name}-${theme}.png` });
+        console.log(`screens/${name}-${theme}.png`);
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.dispose();
+}
