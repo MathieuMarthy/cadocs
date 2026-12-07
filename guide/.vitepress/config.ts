@@ -1,5 +1,17 @@
 import { defineConfig } from "vitepress";
 
+// Pages of a section, in reading order, by file name.
+const pages: Record<string, [string, string][]> = {
+  install: [
+    ["docker compose", "docker"],
+    ["release binary", "binary"],
+    ["from source", "source"],
+    ["first account", "first-run"],
+    ["reverse proxy", "reverse-proxy"],
+    ["sizing", "sizing"],
+  ],
+};
+
 const sections = [
   ["install", "/install/"],
   ["configure", "/configure/"],
@@ -18,7 +30,11 @@ export default defineConfig({
   cleanUrls: true,
   srcExclude: ["CLAUDE.md"],
   themeConfig: {
-    sidebar: sections.map(([text, link]) => ({ text, link })),
+    sidebar: sections.map(([text, link]) => ({
+      text,
+      link,
+      items: pages[text]?.map(([page, file]) => ({ text: page, link: link + file })),
+    })),
     // Brut's interface is lowercase (docs/DESIGN_SYSTEM.md#tone).
     outline: { label: "on this page" },
     docFooter: { prev: "previous page", next: "next page" },
