@@ -138,6 +138,39 @@ jobs:
       # Type check, bundle, and the comparison of the editor schema with Rust's.
       - run: npm --prefix web run build
 
+  guide:
+    name: User guide
+    # The site's build, which fails on a dead link (ADR 0035). guide.yml publishes it from a tag.
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request checks out its merge commit, whose first parent is the base.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changed
+        # A pull request builds the guide only when it touches what the site is made of. A push or a
+        # manual run always builds it.
+        run: |
+          changed=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only 'HEAD^1' HEAD \
+              | grep -qE '^(guide/|docs/|web/src/tokens\.css$|\.github/workflows/(ci|guide)\.yml$)' \
+              || changed=false
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: guide/package-lock.json
+      - if: steps.changed.outputs.changed == 'true'
+        run: npm --prefix guide ci && npm --prefix guide run build
+
   e2e:
     name: End-to-end
     # Beside rust and web rather than after them, so a pull request waits for the longest job only.

@@ -13,6 +13,8 @@ export default defineConfig({
   title: "cadocs",
   description: "Install, run, administer and use cadocs, a lightweight self-hosted wiki.",
   lang: "en",
+  // GitHub Pages serves the site under the repository's name (guide.yml).
+  base: "/cadocs/",
   cleanUrls: true,
   srcExclude: ["CLAUDE.md"],
   themeConfig: {

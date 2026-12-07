@@ -19,6 +19,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#run-it">Run it</a> ·
+  <a href="https://mathieumarthy.github.io/cadocs/">Guide</a> ·
   <a href="docs/OPERATIONS.md">Operations</a> ·
   <a href="#documentation">Documentation</a>
 </p>

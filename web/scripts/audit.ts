@@ -1,6 +1,7 @@
 // `npm audit` with an ignore list, as `deny.toml` keeps one for Rust: a high or critical advisory
 // fails, unless it is listed below with its reason. npm has no ignore flag of its own. Run by the
-// security workflow as `node scripts/audit.ts`; lower severities only show in the log.
+// security workflow as `node web/scripts/audit.ts [folder]`, for `web/` by default and for `guide/`;
+// lower severities only show in the log.
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -36,7 +37,7 @@ export function verdict(report: Report, ignored: Record<string, string>) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const cwd = fileURLToPath(new URL("..", import.meta.url));
+  const cwd = process.argv[2] ?? fileURLToPath(new URL("..", import.meta.url));
   // Exits non-zero whenever it finds anything, so only a missing report is an error here.
   const run = spawnSync("npm", ["audit", "--json"], { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
   const report = JSON.parse(run.stdout || "null") as (Report & { error?: unknown }) | null;
@@ -46,7 +47,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const { failing, ignored, stale } = verdict(report, IGNORED);
   for (const id of ignored) console.log(`ignored ${id}: ${IGNORED[id]}`);
-  for (const id of stale) console.log(`no longer found, remove it from the list: ${id}`);
+  // The list serves every folder: only web/'s run, which has all its entries, calls one stale.
+  if (!process.argv[2]) for (const id of stale) console.log(`no longer found, remove it from the list: ${id}`);
   for (const item of failing) {
     console.error(`${item.severity} ${item.id} in ${item.name}: ${item.title}`);
   }
