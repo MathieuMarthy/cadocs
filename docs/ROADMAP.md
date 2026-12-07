@@ -42,7 +42,7 @@ Exit criteria met: public pages need no JavaScript, and a test shows a script in
 
 Exit criteria open:
 
-- [ ] OIDC works with at least two providers (for example Authentik and Keycloak). The manual check of [OPERATIONS.md](OPERATIONS.md#single-sign-on-oidc) has not been run.
+- [ ] OIDC works with at least two providers (for example Authentik and Keycloak). The manual check of [OPERATIONS.md](OPERATIONS.md#single-sign-on-oidc) ran in part against Keycloak (step G5), not yet against Authentik.
 
 ## V1.1
 
@@ -132,7 +132,7 @@ Sections of the site: **Install** (run it), **Configure** (variables, mail, sign
 - [ ] Step G2: CI and publishing. `ci.yml` builds the guide when `guide/` or `docs/` change, `npm-audit` covers `guide/`, a `guide.yml` workflow publishes to GitHub Pages on a `v*` tag and by hand from a tag, actions pinned by commit. Done when the placeholder site is online and the README links to it. Status: workflows written, Pages set to deploy from Actions with a `v*` tag rule on `github-pages` (2026-12-06); no tag holds `guide.yml` yet, so the box waits for the first release tag after `guide` is merged.
 - [x] Step G3: screenshots. A script in `guide/` that starts `target/release/cadocs` on a temporary data folder, seeds a workspace through the API and captures named screens with Playwright, in light and dark, into `guide/public/screens/`. It takes the end-to-end lock. Done with one screen captured and shown on the home page.
 - [x] Step G4: Install. Quick start with Docker Compose, the binary from a release, building from source, first-run setup, reverse proxy examples (Caddy, nginx) with WebSocket and TLS, sizing. Done when a fresh reviewer, in a container, reaches the first page by following it alone.
-- [ ] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
+- [x] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
 - [ ] Step G6: Operate. Backup and restore, upgrades, the security checklist, security headers, failure behaviour, troubleshooting by symptom (WebSocket closed behind a proxy, mail not sent, login refused).
 - [ ] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
 - [ ] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.

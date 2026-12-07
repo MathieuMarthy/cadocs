@@ -21,6 +21,7 @@ Plain English, second person, present tense. Short sentences. The interface's ow
 ## Page layout
 
 - One task per page, titled with the task (`Back up and restore`), under its section's folder: `install/`, `configure/`, `operate/`, `administer/`, `use/`, `extend/`. Each section has an `index.md` that says what it covers and links its pages, and an entry in the sidebar of `.vitepress/config.ts`.
+- A section's pages go from what most readers need to the details: the common task first, the rare ones after, a full reference such as every variable last. Within a page, the steps come before the included reference.
 - A page opens with one paragraph: who it is for and what they get at the end. Then what they need, then numbered steps, each with the command or screen and what they should see. It ends with what to do when it fails, if anything usually does.
 - Every command and example is run before it is written down, against the current binary.
 - Screenshots come from `scripts/screens.ts`, never by hand. A new one is an entry of its `screens`, named after what it shows, and the page shows both themes: `![what it shows](/screens/<name>-light.png){.light-only}` then the same with `-dark` and `{.dark-only}`. The step that changes a screen retakes them.

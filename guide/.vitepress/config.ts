@@ -10,6 +10,14 @@ const pages: Record<string, [string, string][]> = {
     ["reverse proxy", "reverse-proxy"],
     ["sizing", "sizing"],
   ],
+  configure: [
+    ["address and port", "address"],
+    ["mail", "mail"],
+    ["single sign-on", "oidc"],
+    ["files in S3", "s3"],
+    ["plugins", "plugins"],
+    ["all variables", "variables"],
+  ],
 };
 
 const sections = [

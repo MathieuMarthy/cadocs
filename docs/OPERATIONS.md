@@ -17,6 +17,10 @@ Environment variables only, so no config file format has to be parsed or documen
 | `CADOCS_TRUSTED_PROXIES` | empty | Proxies allowed to set `X-Forwarded-For`, comma-separated: addresses or blocks such as `172.18.0.0/16`. The rightmost address no listed proxy covers is the client |
 | `CADOCS_LOG` | `info` | Log filter |
 
+### Changing the public URL
+
+A new `CADOCS_PUBLIC_URL` on the same data logs everyone out, as browsers keep cookies by host, and its links, in mail and in the setup line, use the new address. A new host also leaves passkeys behind, since each belongs to the host it was made on, and needs the redirect URI changed at each OIDC provider. A new scheme or port alone keeps passkeys.
+
 ### Collaboration
 
 | Variable | Default | Meaning |
@@ -32,7 +36,7 @@ Environment variables only, so no config file format has to be parsed or documen
 | `CADOCS_PING_SECS` | `30` | Ping interval |
 | `CADOCS_SOCKET_RECHECK_SECS` | `60` | Time between two checks of every open socket: the longest a socket outlives its session, or a change made by a command beside the server. A change made through the API closes sockets at once |
 | `CADOCS_PING_TIMEOUT_SECS` | `90` | Silence before a socket closes, and the longest a single send may take. Must be above `CADOCS_PING_SECS` |
-| `CADOCS_DOC_READS` | `2` | Concurrent document reads outside a room, at least 1 ([ARCHITECTURE.md](ARCHITECTURE.md#reading-a-document-outside-a-room)) |
+| `CADOCS_DOC_READS` | `2` | Concurrent document reads outside a room, at least 1 ([ARCHITECTURE.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/ARCHITECTURE.md#reading-a-document-outside-a-room)) |
 
 `CADOCS_MAX_ROOMS` is no longer read: the room budget bounds loaded rooms (ADR 0022). A server that still gets it starts and logs at `warn` that it is ignored. To keep fewer rooms, lower `CADOCS_ROOM_MEMORY_MB`.
 
@@ -124,7 +128,7 @@ No test reaches a provider over TLS, so check each one you deploy against, with 
 5. Unlink it, and check that an account with no password refuses (`409`).
 6. A wrong secret and a wrong issuer log a `warn` line and land on `/login?oidc=failed`.
 
-Results so far: Authentik not checked, Keycloak not checked.
+Results so far: Keycloak 26.4 passed 1, 2, 4 and 6 on 2026-12-07, over plain HTTP on loopback, with 3 and 5 not run. Authentik not checked.
 
 ## Commands
 
