@@ -57,7 +57,7 @@ Files are served under `/plugins/<id>/<version>/` to logged-in users, with these
 
 ### A theme
 
-A stylesheet with no `js`. It loads after the app's styles and overrides the tokens of `web/src/tokens.css` on `:root` ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)). Write each colour with `light-dark()`, so the theme follows the light or dark choice:
+A stylesheet with no `js`. It loads after the app's styles and overrides the tokens of `web/src/tokens.css` on `:root` ([DESIGN_SYSTEM.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/DESIGN_SYSTEM.md)). Write each colour with `light-dark()`, so the theme follows the light or dark choice:
 
 ```css
 :root {

@@ -137,7 +137,7 @@ Sections of the site: **Install** (run it), **Configure** (variables, mail, sign
 - [x] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
 - [x] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
 - [x] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
-- [ ] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
+- [x] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
 - [ ] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
 
 Exit criteria:

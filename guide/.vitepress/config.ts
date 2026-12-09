@@ -51,6 +51,13 @@ const pages: Record<string, [string, string][]> = {
     ["import and export", "import-export"],
     ["your account", "account"],
   ],
+  extend: [
+    ["write a plugin", "write"],
+    ["a theme", "theme"],
+    ["menu entries and shortcuts", "page-menu"],
+    ["a block", "block"],
+    ["built-in plugins", "built-in"],
+  ],
 };
 
 const sections = [
