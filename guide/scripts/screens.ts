@@ -37,6 +37,22 @@ docker compose up -d
 \`\`\`
 `;
 
+const ARCHITECTURE = `# Architecture
+
+How a change reaches the others.
+
+\`\`\`mermaid
+graph LR
+  Browser --> Server --> Database
+\`\`\`
+
+The time a sync takes:
+
+\`\`\`math
+t = \\frac{n}{r}
+\`\`\`
+`;
+
 const server = await TestServer.start();
 try {
   const { token, csrf, spaceId, workspaceId } = await server.session();
@@ -56,6 +72,7 @@ try {
   const welcome = await markdown(WELCOME);
   await markdown("# Release checklist\n\nWhat to check before a tag.\n", welcome);
   await markdown("# Tools\n\nWhere each tool lives.\n", welcome);
+  const architecture = await markdown(ARCHITECTURE, welcome);
   await markdown("# Meeting notes\n\nOne page per week.\n");
 
   // People for the settings screens: Grace in a group that writes, Linus left to the default role.
@@ -94,6 +111,24 @@ try {
       await page.goto(`${server.url}/w/${slug}/settings/${spaceSlug}`);
       await page.getByText("editor through Writers").waitFor();
       await scrollTo(page, "access");
+    },
+    "slash-menu": async (page) => {
+      await page.goto(`${server.url}/?page=${architecture}`);
+      await page.getByText("synced").waitFor();
+      await page.locator(".tiptap").getByText("How a change reaches the others.").click();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/");
+      await page.getByRole("listbox", { name: "commands" }).waitFor();
+    },
+    "math-diagram": async (page) => {
+      // Takes back the line the slash menu left.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Backspace");
+      await page.locator(".tiptap").getByText("How a change reaches the others.").click();
+      await page.locator(".code-preview svg").waitFor();
+      await page.locator(".code-preview .katex-display").waitFor();
     },
   };
 

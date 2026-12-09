@@ -35,6 +35,13 @@ const pages: Record<string, [string, string][]> = {
     ["accounts", "accounts"],
     ["who can do what", "roles"],
   ],
+  use: [
+    ["write a page", "write"],
+    ["lists, callouts and more", "blocks"],
+    ["tables", "tables"],
+    ["code, math and diagrams", "code"],
+    ["links and mentions", "links"],
+  ],
 };
 
 const sections = [
