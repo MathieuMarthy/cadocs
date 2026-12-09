@@ -89,6 +89,17 @@ try {
   await server.call("PUT", `/groups/${writers.id}/members/${grace.id}`);
   await server.call("PATCH", `/spaces/${spaceId}`, { default_role: "viewer" });
   await server.call("PUT", `/spaces/${spaceId}/grants`, { grants: [{ group_id: writers.id, role: "editor" }] });
+  // A thread on the whole of Architecture, which Grace answers.
+  const thread = await server.call("POST", `/pages/${architecture}/comments`, {
+    body: `Should the diagram show the search index too? <user:${grace.id}>`,
+  });
+  const graceCsrf = (await (await fetch(`${server.url}/api/v1/session`, { headers: { cookie: `session=${grace.token}` } })).json()).csrf_token;
+  const replied = await fetch(`${server.url}/api/v1/pages/${architecture}/comments`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: `session=${grace.token}`, "x-csrf-token": graceCsrf },
+    body: JSON.stringify({ body: "Yes, beside the database.", parent_id: thread.id }),
+  });
+  if (!replied.ok) throw new Error(`reply: ${replied.status} ${await replied.text()}`);
   const { slug } = await server.call("GET", `/workspaces/${workspaceId}`);
   const { slug: spaceSlug } = await server.call("GET", `/spaces/${spaceId}`);
   /** Scrolls a section's heading to the top, so the screen shows that section. */
@@ -129,6 +140,10 @@ try {
       await page.locator(".tiptap").getByText("How a change reaches the others.").click();
       await page.locator(".code-preview svg").waitFor();
       await page.locator(".code-preview .katex-display").waitFor();
+    },
+    comments: async (page) => {
+      await page.locator(".comments-toggle").click();
+      await page.getByText("Yes, beside the database.").waitFor();
     },
   };
 

@@ -41,6 +41,15 @@ const pages: Record<string, [string, string][]> = {
     ["tables", "tables"],
     ["code, math and diagrams", "code"],
     ["links and mentions", "links"],
+    ["organize pages", "pages"],
+    ["write together", "collaborate"],
+    ["comments", "comments"],
+    ["notifications", "notifications"],
+    ["search", "search"],
+    ["history", "history"],
+    ["templates", "templates"],
+    ["import and export", "import-export"],
+    ["your account", "account"],
   ],
 };
 
