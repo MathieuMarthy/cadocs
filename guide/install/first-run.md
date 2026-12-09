@@ -11,7 +11,7 @@ You need the setup link the server logged at its start: [Docker](./docker) and [
 
    This account owns the workspace and is the instance admin. Everyone else comes in by invitation, or signs up when registration is open ([Configure](../configure/)).
 
-3. You land in the workspace, which shows `no spaces yet`. Click `new space`, type a name such as `Handbook`, and press `Enter`. The space appears in the sidebar under `spaces`.
+3. You land in the workspace, which shows `no spaces yet`. Click `new space`, type a name such as `Handbook`, and press `Enter`. The space appears in the sidebar under `spaces`. Only workspace admins reach it until you give it a default role or grants ([spaces and access](../administer/spaces#choose-the-default-role)).
 4. Click `new page` on the workspace's home, below `no pages yet`, or the `+` beside the space in the sidebar. The page opens, `untitled`: click that title, type yours, press `Enter`, then write the text.
 
 The top bar shows `synced · 1 online`: the page is connected, and what you type reaches the server as you go. Everyone who opens the page edits the same text at the same time.

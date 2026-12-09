@@ -73,7 +73,7 @@ docker compose up -d
 docker compose logs cadocs | grep setup
 ```
 
-Open that link to create the first account. To keep the data in a folder beside `compose.yaml`, replace `cadocs-data:/data` with `./data:/data` and drop the `volumes:` block at the end. To open the wiki to others, put a TLS proxy in front and set `CADOCS_PUBLIC_URL` to its address, as [docs/OPERATIONS.md](docs/OPERATIONS.md#deployment) shows with Caddy. The same page covers configuration, backups and upgrades.
+Open that link to create the first account. To keep the data in a folder beside `compose.yaml`, replace `cadocs-data:/data` with `./data:/data` and drop the `volumes:` block at the end. To open the wiki to others, put a TLS proxy in front and set `CADOCS_PUBLIC_URL` to its address, as the [guide](https://mathieumarthy.github.io/cadocs/install/reverse-proxy) shows with Caddy and nginx. The [guide](https://mathieumarthy.github.io/cadocs/) covers every task from there: mail, sign-in, backups, upgrades, admin and the editor.
 
 ### From source
 
@@ -89,6 +89,7 @@ The server logs a setup link at its first start, as above.
 
 ## Documentation
 
+- The [user guide](https://mathieumarthy.github.io/cadocs/), to install, configure, run, administer, use and extend cadocs
 - [Architecture](docs/ARCHITECTURE.md) and the [decisions](docs/adr/) behind it
 - [API](docs/API.md), [data model](docs/DATA_MODEL.md) and [permissions](docs/PERMISSIONS.md)
 - [Roadmap](docs/ROADMAP.md)

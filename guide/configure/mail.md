@@ -18,7 +18,7 @@ Without mail, cadocs works as well: people come in by invitation, and an instanc
          CADOCS_SMTP_PASSWORD: the-password
    ```
 
-   For a relay on port 465, add `CADOCS_SMTP_TLS: tls`. For a Postfix on the same Docker network, `CADOCS_SMTP_HOST: postfix` and `CADOCS_SMTP_TLS: none`, with no login.
+   For a relay on port 465, add `CADOCS_SMTP_TLS: tls`. For a Postfix on the same Docker network, `CADOCS_SMTP_HOST: postfix` and `CADOCS_SMTP_TLS: none`, with no login. The port follows `CADOCS_SMTP_TLS`: 587, 465, or 25 with `none`. For a relay on another port, add `CADOCS_SMTP_PORT`, such as `CADOCS_SMTP_PORT: "1025"`.
 
 2. Restart cadocs. The log shows that the relay answers:
 

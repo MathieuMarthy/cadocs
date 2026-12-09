@@ -1,6 +1,6 @@
 # Operations
 
-How cadocs is configured and run. Default values are starting points, and the benchmark may change them.
+How cadocs is configured and run: the reference. For a task, step by step (install behind a proxy, set up mail, back up, upgrade), follow the [user guide](https://mathieumarthy.github.io/cadocs/), which includes these sections. Default values are starting points, and the benchmark may change them.
 
 ## Configuration
 

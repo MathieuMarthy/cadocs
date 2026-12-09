@@ -138,13 +138,13 @@ Sections of the site: **Install** (run it), **Configure** (variables, mail, sign
 - [x] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
 - [x] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
 - [x] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
-- [ ] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
+- [x] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
 
 Exit criteria:
 
-- [ ] Someone with only the guide installs cadocs behind a proxy, configures mail, creates a workspace and invites a person (followed by a reviewer that did not write it).
-- [ ] Every configuration variable and every settings screen has its place in the guide, the variables included from `docs/`, not copied.
-- [ ] The build fails on a dead link, and the site is published from each release tag.
+- [x] Someone with only the guide installs cadocs behind a proxy, configures mail, creates a workspace and invites a person (followed by a reviewer that did not write it).
+- [x] Every configuration variable and every settings screen has its place in the guide, the variables included from `docs/`, not copied.
+- [ ] The build fails on a dead link, and the site is published from each release tag. Status: the build fails on a dead link (step G1); publishing waits for step G2.
 
 ## Out of scope for now
 

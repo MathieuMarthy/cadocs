@@ -23,6 +23,8 @@ The link opens `join <workspace>`, with `invitation for <address>, as <role>.`
 
 An account that holds the invited address, and proved it by a code sent by mail or through a [provider](../configure/oidc), also finds the invitation without the link: at the top of the sidebar, the workspace menu shows `1 invitation`, and a `join <workspace>` line to click, or the `decline` button beside it. On a server without mail, addresses are seldom proven, so send the link.
 
+A new member reaches only the spaces whose default role lets them in, or that grant them access. If no space does, they see `no spaces yet`. Set a default role or a grant in each space they need ([spaces and access](./spaces#choose-the-default-role)).
+
 ## Revoke or resend
 
 - To revoke an invitation, click the `×` button beside it in the list, `revoke`. Its link stops working at once.
