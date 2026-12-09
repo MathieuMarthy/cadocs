@@ -25,6 +25,16 @@ const pages: Record<string, [string, string][]> = {
     ["troubleshooting", "troubleshooting"],
     ["when things fail", "failures"],
   ],
+  administer: [
+    ["workspace", "workspace"],
+    ["invite people", "invite"],
+    ["spaces and access", "spaces"],
+    ["groups", "groups"],
+    ["public links", "shares"],
+    ["content plugins", "plugins"],
+    ["accounts", "accounts"],
+    ["who can do what", "roles"],
+  ],
 };
 
 const sections = [

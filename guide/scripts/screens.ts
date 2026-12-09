@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { TestServer } from "../../web/e2e/server.ts";
+import { PASSWORD, TestServer } from "../../web/e2e/server.ts";
 
 // Playwright comes from web's install, which the e2e tests need anyway.
 const web = resolve(import.meta.dirname, "../../web");
@@ -58,12 +58,42 @@ try {
   await markdown("# Tools\n\nWhere each tool lives.\n", welcome);
   await markdown("# Meeting notes\n\nOne page per week.\n");
 
+  // People for the settings screens: Grace in a group that writes, Linus left to the default role.
+  const grace = await server.addMember("grace@example.org");
+  const linus = new URL(await server.invite("linus@example.org")).pathname.split("/").pop();
+  const accepted = await fetch(`${server.url}/api/v1/invitations/${linus}/accept`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Linus", password: PASSWORD }),
+  });
+  if (!accepted.ok) throw new Error(`accept: ${accepted.status} ${await accepted.text()}`);
+  await server.invite("margaret@example.org");
+  const writers = await server.call("POST", `/workspaces/${workspaceId}/groups`, { name: "Writers" });
+  await server.call("PUT", `/groups/${writers.id}/members/${grace.id}`);
+  await server.call("PATCH", `/spaces/${spaceId}`, { default_role: "viewer" });
+  await server.call("PUT", `/spaces/${spaceId}/grants`, { grants: [{ group_id: writers.id, role: "editor" }] });
+  const { slug } = await server.call("GET", `/workspaces/${workspaceId}`);
+  const { slug: spaceSlug } = await server.call("GET", `/spaces/${spaceId}`);
+  /** Scrolls a section's heading to the top, so the screen shows that section. */
+  const scrollTo = (page: Page, name: string) =>
+    page.getByRole("heading", { name, exact: true }).evaluate((heading) => heading.scrollIntoView());
+
   /** Each screen opens itself and waits until it is what the guide shows. */
   const screens: Record<string, (page: Page) => Promise<void>> = {
     page: async (page) => {
       await page.goto(`${server.url}/?page=${welcome}`);
       await page.getByRole("navigation", { name: "spaces" }).getByText("Meeting notes").waitFor();
       await page.locator(".tiptap table").waitFor();
+    },
+    "workspace-members": async (page) => {
+      await page.goto(`${server.url}/w/${slug}/settings`);
+      await page.getByText("margaret@example.org").waitFor();
+      await scrollTo(page, "members");
+    },
+    "space-access": async (page) => {
+      await page.goto(`${server.url}/w/${slug}/settings/${spaceSlug}`);
+      await page.getByText("editor through Writers").waitFor();
+      await scrollTo(page, "access");
     },
   };
 

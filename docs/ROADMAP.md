@@ -134,7 +134,7 @@ Sections of the site: **Install** (run it), **Configure** (variables, mail, sign
 - [x] Step G4: Install. Quick start with Docker Compose, the binary from a release, building from source, first-run setup, reverse proxy examples (Caddy, nginx) with WebSocket and TLS, sizing. Done when a fresh reviewer, in a container, reaches the first page by following it alone.
 - [x] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
 - [x] Step G6: Operate. Backup and restore, upgrades, the security checklist, security headers, failure behaviour, troubleshooting by symptom (WebSocket closed behind a proxy, mail not sent, login refused).
-- [ ] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
+- [x] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
 - [ ] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
 - [ ] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
 - [ ] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
