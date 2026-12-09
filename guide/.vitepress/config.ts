@@ -18,6 +18,13 @@ const pages: Record<string, [string, string][]> = {
     ["plugins", "plugins"],
     ["all variables", "variables"],
   ],
+  operate: [
+    ["backup and restore", "backup"],
+    ["upgrade", "upgrade"],
+    ["security", "security"],
+    ["troubleshooting", "troubleshooting"],
+    ["when things fail", "failures"],
+  ],
 };
 
 const sections = [
