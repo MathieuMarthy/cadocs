@@ -1,0 +1,79 @@
+# Publishes the user guide (guide/) on GitHub Pages from a release tag, so the site describes the
+# latest release and not unreleased work on main (ADR 0035). A manual run, started on a tag,
+# republishes it from that tag. ci.yml builds the guide on each change; this only publishes.
+name: Guide
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      publish: ${{ steps.publish.outputs.publish }}
+    steps:
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # A manual run publishes the tag it was started on. A pushed tag publishes only if it is the
+        # highest version without a pre-release part, as release.yml moves `latest`, so a patch to an
+        # older line or a release candidate leaves the site alone.
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Start this workflow on a tag (Use workflow from: Tags)."
+            exit 1
+          fi
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate \
+              --jq '.[].ref | ltrimstr("refs/tags/")')
+            highest=$(printf '%s\n' "$tags" | grep -v -e '-' | sort -V | tail -1)
+            [ "$TAG" = "$highest" ] || publish=false
+          fi
+          echo "publish=$publish" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.publish.outputs.publish == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.publish.outputs.publish == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: guide/package-lock.json
+      - if: steps.publish.outputs.publish == 'true'
+        run: npm --prefix guide ci && npm --prefix guide run build
+      - if: steps.publish.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: guide/.vitepress/dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    # One deployment at a time, never cut short. On this job only: GitHub keeps one pending run per
+    # group, so a tag that publishes nothing must not replace one waiting to publish.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    # Its deployment rules must allow `v*` tags (docs/notes/ci.md).
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

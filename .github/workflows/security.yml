@@ -80,6 +80,12 @@ jobs:
       # reason (npm has no ignore flag). Lower ones show in the log.
       - run: npm --prefix web audit || true
       - run: node web/scripts/audit.ts
+      # The guide's own dependencies (ADR 0035), against the same list.
+      # Even when web/ failed, so one run reports both.
+      - if: ${{ !cancelled() }}
+        run: npm --prefix guide audit || true
+      - if: ${{ !cancelled() }}
+        run: node web/scripts/audit.ts guide
 
   secrets:
     name: Secrets in history

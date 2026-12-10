@@ -42,7 +42,7 @@ Exit criteria met: public pages need no JavaScript, and a test shows a script in
 
 Exit criteria open:
 
-- [ ] OIDC works with at least two providers (for example Authentik and Keycloak). The manual check of [OPERATIONS.md](OPERATIONS.md#single-sign-on-oidc) has not been run.
+- [ ] OIDC works with at least two providers (for example Authentik and Keycloak). The manual check of [OPERATIONS.md](OPERATIONS.md#single-sign-on-oidc) ran in part against Keycloak (step G5), not yet against Authentik.
 
 ## V1.1
 
@@ -128,23 +128,23 @@ The stage runs alongside V2, with its own numbering. A session works on it when 
 
 Sections of the site: **Install** (run it), **Configure** (variables, mail, sign-in, files), **Operate** (backups, upgrades, security, troubleshooting), **Administer** (instance and workspace admins), **Use** (pages and the editor), **Extend** (plugins).
 
-- [ ] Step G1: scaffold. `guide/` with VitePress, the Brut theme (tokens, IBM Plex), the home page, a sidebar of the six sections with one placeholder page each, one `@include` from `OPERATIONS.md` by heading to settle the include syntax, `guide/CLAUDE.md` (audience, tone, page layout, the one-source rule), `docs/notes/guide.md`, the commands in the root `CLAUDE.md`. Done when `npm --prefix guide run build` passes with dead links failing it.
-- [ ] Step G2: CI and publishing. `ci.yml` builds the guide when `guide/` or `docs/` change, `npm-audit` covers `guide/`, a `guide.yml` workflow publishes to GitHub Pages on a `v*` tag and by hand from a tag, actions pinned by commit. Done when the placeholder site is online and the README links to it.
-- [ ] Step G3: screenshots. A script in `guide/` that starts `target/release/cadocs` on a temporary data folder, seeds a workspace through the API and captures named screens with Playwright, in light and dark, into `guide/public/screens/`. It takes the end-to-end lock. Done with one screen captured and shown on the home page.
-- [ ] Step G4: Install. Quick start with Docker Compose, the binary from a release, building from source, first-run setup, reverse proxy examples (Caddy, nginx) with WebSocket and TLS, sizing. Done when a fresh reviewer, in a container, reaches the first page by following it alone.
-- [ ] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
-- [ ] Step G6: Operate. Backup and restore, upgrades, the security checklist, security headers, failure behaviour, troubleshooting by symptom (WebSocket closed behind a proxy, mail not sent, login refused).
-- [ ] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
-- [ ] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
-- [ ] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
-- [ ] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
-- [ ] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
+- [x] Step G1: scaffold. `guide/` with VitePress, the Brut theme (tokens, IBM Plex), the home page, a sidebar of the six sections with one placeholder page each, one `@include` from `OPERATIONS.md` by heading to settle the include syntax, `guide/CLAUDE.md` (audience, tone, page layout, the one-source rule), `docs/notes/guide.md`, the commands in the root `CLAUDE.md`. Done when `npm --prefix guide run build` passes with dead links failing it.
+- [ ] Step G2: CI and publishing. `ci.yml` builds the guide when `guide/` or `docs/` change, `npm-audit` covers `guide/`, a `guide.yml` workflow publishes to GitHub Pages on a `v*` tag and by hand from a tag, actions pinned by commit. Done when the placeholder site is online and the README links to it. Status: workflows written, Pages set to deploy from Actions with a `v*` tag rule on `github-pages` (2026-12-06); no tag holds `guide.yml` yet, so the box waits for the first release tag after `guide` is merged.
+- [x] Step G3: screenshots. A script in `guide/` that starts `target/release/cadocs` on a temporary data folder, seeds a workspace through the API and captures named screens with Playwright, in light and dark, into `guide/public/screens/`. It takes the end-to-end lock. Done with one screen captured and shown on the home page.
+- [x] Step G4: Install. Quick start with Docker Compose, the binary from a release, building from source, first-run setup, reverse proxy examples (Caddy, nginx) with WebSocket and TLS, sizing. Done when a fresh reviewer, in a container, reaches the first page by following it alone.
+- [x] Step G5: Configure. Every variable, included from `OPERATIONS.md`, then task pages: public URL and binding, mail, OIDC, S3, installing plugins in the library.
+- [x] Step G6: Operate. Backup and restore, upgrades, the security checklist, security headers, failure behaviour, troubleshooting by symptom (WebSocket closed behind a proxy, mail not sent, login refused).
+- [x] Step G7: Administer. Instance admin (people, settings, plugins), workspace admin (spaces, roles, groups, invitations, public shares, content plugins), and the access rules of `PERMISSIONS.md` in plain words.
+- [x] Step G8: Use, the editor. Blocks, the slash menu, Markdown shortcuts, tables, callouts, math, diagrams, code, mentions, links between pages.
+- [x] Step G9: Use, the rest. The page tree, collaboration and carets, comments, notifications, search, history and revisions, templates, imports and exports, the account (password, passkeys, language, theme).
+- [x] Step G10: Extend. Plugin authoring included from `PLUGINS.md`, a worked example of each family, built-in plugins.
+- [x] Step G11: exit review. Each exit criterion below checked, the README and `OPERATIONS.md` point to the guide for tasks.
 
 Exit criteria:
 
-- [ ] Someone with only the guide installs cadocs behind a proxy, configures mail, creates a workspace and invites a person (followed by a reviewer that did not write it).
-- [ ] Every configuration variable and every settings screen has its place in the guide, the variables included from `docs/`, not copied.
-- [ ] The build fails on a dead link, and the site is published from each release tag.
+- [x] Someone with only the guide installs cadocs behind a proxy, configures mail, creates a workspace and invites a person (followed by a reviewer that did not write it).
+- [x] Every configuration variable and every settings screen has its place in the guide, the variables included from `docs/`, not copied.
+- [ ] The build fails on a dead link, and the site is published from each release tag. Status: the build fails on a dead link (step G1); publishing waits for step G2.
 
 ## Out of scope for now
 

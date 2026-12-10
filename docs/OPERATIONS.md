@@ -1,6 +1,6 @@
 # Operations
 
-How cadocs is configured and run. Default values are starting points, and the benchmark may change them.
+How cadocs is configured and run: the reference. For a task, step by step (install behind a proxy, set up mail, back up, upgrade), follow the [user guide](https://mathieumarthy.github.io/cadocs/), which includes these sections. Default values are starting points, and the benchmark may change them.
 
 ## Configuration
 
@@ -17,6 +17,10 @@ Environment variables only, so no config file format has to be parsed or documen
 | `CADOCS_TRUSTED_PROXIES` | empty | Proxies allowed to set `X-Forwarded-For`, comma-separated: addresses or blocks such as `172.18.0.0/16`. The rightmost address no listed proxy covers is the client |
 | `CADOCS_LOG` | `info` | Log filter |
 
+### Changing the public URL
+
+A new `CADOCS_PUBLIC_URL` on the same data logs everyone out, as browsers keep cookies by host, and its links, in mail and in the setup line, use the new address. A new host also leaves passkeys behind, since each belongs to the host it was made on, and needs the redirect URI changed at each OIDC provider. A new scheme or port alone keeps passkeys.
+
 ### Collaboration
 
 | Variable | Default | Meaning |
@@ -32,7 +36,7 @@ Environment variables only, so no config file format has to be parsed or documen
 | `CADOCS_PING_SECS` | `30` | Ping interval |
 | `CADOCS_SOCKET_RECHECK_SECS` | `60` | Time between two checks of every open socket: the longest a socket outlives its session, or a change made by a command beside the server. A change made through the API closes sockets at once |
 | `CADOCS_PING_TIMEOUT_SECS` | `90` | Silence before a socket closes, and the longest a single send may take. Must be above `CADOCS_PING_SECS` |
-| `CADOCS_DOC_READS` | `2` | Concurrent document reads outside a room, at least 1 ([ARCHITECTURE.md](ARCHITECTURE.md#reading-a-document-outside-a-room)) |
+| `CADOCS_DOC_READS` | `2` | Concurrent document reads outside a room, at least 1 ([ARCHITECTURE.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/ARCHITECTURE.md#reading-a-document-outside-a-room)) |
 
 `CADOCS_MAX_ROOMS` is no longer read: the room budget bounds loaded rooms (ADR 0022). A server that still gets it starts and logs at `warn` that it is ignored. To keep fewer rooms, lower `CADOCS_ROOM_MEMORY_MB`.
 
@@ -124,7 +128,7 @@ No test reaches a provider over TLS, so check each one you deploy against, with 
 5. Unlink it, and check that an account with no password refuses (`409`).
 6. A wrong secret and a wrong issuer log a `warn` line and land on `/login?oidc=failed`.
 
-Results so far: Authentik not checked, Keycloak not checked.
+Results so far: Keycloak 26.4 passed 1, 2, 4 and 6 on 2026-12-07, over plain HTTP on loopback, with 3 and 5 not run. Authentik not checked.
 
 ## Commands
 
@@ -154,13 +158,16 @@ The database frees deleted pages within the hour, through the `maintain_database
 
 ## Deployment
 
+### Releases
+
 - **Platforms:** Linux `x86_64` and `aarch64`, on the `-gnu` targets. The server calls glibc's `malloc_trim` and `mallopt` (ADR 0015, ADR 0023), so a `musl` build does not link. musl's allocator is also too slow for this workload.
 - **Releases:** each `v*` tag publishes, on the GitHub release, `cadocs-<tag>-<target>.tar.gz` for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`, each with a `.sha256`, and the same with `-s3` for the build with the S3 file store. They need glibc 2.36 or later (Debian 12, Ubuntu 24.04, RHEL 10). The images are `ghcr.io/mathieumarthy/cadocs:<version>` (also `latest`) and `:<version>-s3` (also `s3`), for both architectures. The default build carries no S3 code (ADR 0020).
-- **Docker:** the image is the binary on a distroless glibc base, with `CADOCS_DATA_DIR=/data`, `CADOCS_BIND=0.0.0.0:3000`, `CADOCS_RUN_AS=65532:65532` and one volume on `/data`. The container starts as root and the binary gives root up before it opens anything (ADR 0025): it runs as the owner of `/data`, so a bind-mounted folder you made stays yours, and as `nonroot` (uid 65532) on a named volume or on a folder root owns, such as a bind mount Docker created, which it first gives to that user. With `user:` set to anything but root it runs as that user and changes no owner, so the folder must already be writable by it. That is the way with `cap_drop: ALL`, as giving up root needs `CHOWN`, `SETUID` and `SETGID`, or where root is not allowed (`runAsNonRoot`): `user: "65532:65532"`. The image has no shell, so no `HEALTHCHECK`: an orchestrator checks `GET /health` from outside. Build it from the repository with `docker build .`, and `--build-arg FEATURES=s3` for S3.
-- **From source:** `npm --prefix web ci && npm --prefix web run build`, then `cargo build --release` (with `--features s3` for S3), as [the Dockerfile](../Dockerfile) does. The binary embeds `web/dist`, so the front end is built first.
-- **Memory:** cadocs is meant for 10 to 30 MB idle and under 100 MB with a few dozen active users. A container limit of 256 MB leaves room for login peaks: a password hash takes 19 MB while it runs, and one runs at a time.
-- **TLS:** handled by a reverse proxy (Caddy, nginx, Traefik). cadocs has no TLS code. Plain HTTP works on `localhost` only, because browsers accept `Secure` cookies there.
-- **Reverse proxy:** it must forward WebSocket upgrades and keep them open past the ping interval. Set `CADOCS_TRUSTED_PROXIES`, otherwise rate limits see the proxy as one client.
+
+### Docker
+
+The image is the binary on a distroless glibc base, with `CADOCS_DATA_DIR=/data`, `CADOCS_BIND=0.0.0.0:3000`, `CADOCS_RUN_AS=65532:65532` and one volume on `/data`. The container starts as root and the binary gives root up before it opens anything (ADR 0025): it runs as the owner of `/data`, so a bind-mounted folder you made stays yours, and as `nonroot` (uid 65532) on a named volume or on a folder root owns, such as a bind mount Docker created, which it first gives to that user. With `user:` set to anything but root it runs as that user and changes no owner, so the folder must already be writable by it. That is the way with `cap_drop: ALL`, as giving up root needs `CHOWN`, `SETUID` and `SETGID`, or where root is not allowed (`runAsNonRoot`): `user: "65532:65532"`. The image has no shell, so no `HEALTHCHECK`: an orchestrator checks `GET /health` from outside. Build it from the repository with `docker build .`, and `--build-arg FEATURES=s3` for S3.
+
+### Compose
 
 A Compose file, behind a proxy on the host:
 
@@ -183,15 +190,60 @@ volumes:
   cadocs-data:
 ```
 
-And the proxy, here Caddy, which forwards WebSocket upgrades on its own and gets a certificate:
+To try it on one machine before the proxy is set up, set `CADOCS_PUBLIC_URL` to `http://localhost:3000` and open that address: plain HTTP works on `localhost` only.
+
+### From source
+
+`npm --prefix web ci && npm --prefix web run build`, then `cargo build --release` (with `--features s3` for S3), as [the Dockerfile](https://github.com/MathieuMarthy/cadocs/blob/main/Dockerfile) does. The binary embeds `web/dist`, so the front end is built first. CI builds with Rust 1.99 and Node.js 24, the Dockerfile with Rust 1.100 and Node.js 26. The binary is `target/release/cadocs`, about 20 MB, and needs nothing beside it but its data folder.
+
+### Reverse proxy
+
+- **TLS:** handled by a reverse proxy (Caddy, nginx, Traefik). cadocs has no TLS code. Plain HTTP works on `localhost` only, because browsers accept `Secure` cookies there.
+- **WebSocket:** the proxy must forward WebSocket upgrades and keep them open past the ping interval. Without it, an open page stays grey and its top bar shows `offline, retrying` instead of `synced`.
+- **Client address:** set `CADOCS_TRUSTED_PROXIES` to the address the proxy connects from, otherwise rate limits see the proxy as one client.
+- **Body size:** the proxy must accept a body as large as the larger of `CADOCS_MAX_UPLOAD_MB` and `CADOCS_MAX_IMPORT_MB`.
+
+Caddy forwards WebSocket upgrades on its own, sets `X-Forwarded-For` and gets a certificate. cadocs leaves `Strict-Transport-Security` to the proxy:
 
 ```
 wiki.example.org {
 	reverse_proxy 127.0.0.1:3000
+	header Strict-Transport-Security "max-age=31536000"
 }
 ```
 
-With nginx, forward the upgrade (`proxy_http_version 1.1`, `Upgrade` and `Connection` headers), set `proxy_read_timeout` above `CADOCS_PING_TIMEOUT_SECS`, and `client_max_body_size` at least the larger of `CADOCS_MAX_UPLOAD_MB` and `CADOCS_MAX_IMPORT_MB`.
+nginx needs the upgrade forwarded (`proxy_http_version 1.1`, `Upgrade` and `Connection` headers), `proxy_read_timeout` above `CADOCS_PING_TIMEOUT_SECS`, and `client_max_body_size` at least the larger of `CADOCS_MAX_UPLOAD_MB` and `CADOCS_MAX_IMPORT_MB`. With the certificate from Let's Encrypt, in `/etc/nginx/conf.d/cadocs.conf`:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name wiki.example.org;
+    ssl_certificate     /etc/letsencrypt/live/wiki.example.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/wiki.example.org/privkey.pem;
+
+    # The larger of CADOCS_MAX_UPLOAD_MB and CADOCS_MAX_IMPORT_MB.
+    client_max_body_size 100m;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Above CADOCS_PING_TIMEOUT_SECS, so an idle page keeps its socket.
+        proxy_read_timeout 120s;
+    }
+}
+```
+
+### systemd
 
 Without Docker, run the binary as its own user with a systemd unit:
 
@@ -217,6 +269,12 @@ WantedBy=multi-user.target
 ```
 
 `/etc/cadocs.env` holds `CADOCS_PUBLIC_URL` and the other settings, and the commands read it too: `sudo -u cadocs sh -c 'set -a; . /etc/cadocs.env; CADOCS_DATA_DIR=/var/lib/cadocs cadocs backup /srv/backups/cadocs'`.
+
+### Sizing
+
+- **Memory:** cadocs is meant for 10 to 30 MB idle and under 100 MB with a few dozen active users. A container limit of 256 MB leaves room for login peaks: a password hash takes 19 MB while it runs, and one runs at a time.
+- **CPU:** one core is enough for a team. The measures ran each server on one core of a desktop machine, where opening a page took under 10 ms at p95 and a search over 10,000 pages under 20 ms ([MVP results](https://github.com/MathieuMarthy/cadocs/blob/main/docs/ARCHITECTURE.md#mvp-results)). A slower core, such as a Raspberry Pi's, was not measured.
+- **Disk:** the database grows with pages, their revisions and the search index, and attachments are files beside it, or in S3. Keep room in `data/tmp` for uploads and imports in progress, and as much again as the data folder wherever backups go: a backup copies the database and `files/`.
 
 ## S3
 
@@ -265,7 +323,7 @@ In `redirect` mode, only safe images (AVIF, GIF, JPEG, PNG, WebP) are redirected
   - Password guesses are limited per client (a burst of 10, then one every 15 seconds), not per account, and hashes run one at a time. Many addresses can guess in parallel, and a flood of logins makes others wait, then answer `503`. On an instance open to the internet, a limit at the proxy helps.
   - A session lasts `CADOCS_SESSION_DAYS` after its last use, with no absolute limit. Logout, a password change or reset, disabling and deletion end it.
   - Invitation links can be read without a limit: a token has 256 bits, so this only costs a hash and a read per request.
-  - An attachment id works as a key inside its workspace ([PERMISSIONS.md](PERMISSIONS.md#special-cases)).
+  - An attachment id works as a key inside its workspace ([PERMISSIONS.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/PERMISSIONS.md#special-cases)).
 - **Accepted at the end of the MVP:** a user who can invite learns whether an address has an account, from `has_account` in `GET /invitations/{token}`, and, without a relay, from the `409` of `PATCH /me`. Hiding it would leave the invitation page unable to choose between login and sign-up, and needs mail to answer a taken address. It reveals no content and needs an account.
   - A page's position key grows a little with each move between two close siblings, so an editor scripting moves can make the keys of their own spaces long. Writers are trusted.
   - `style-src` allows inline styles (see below). Scripts only load from the instance itself.
