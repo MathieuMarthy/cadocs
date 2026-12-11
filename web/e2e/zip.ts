@@ -1,9 +1,9 @@
-// The zips specs upload.
+// The zips specs upload, and the guide's plugin catalogue (guide/scripts/catalogue.ts).
 
 import { crc32, deflateRawSync } from "node:zlib";
 
 /** A deflated zip, as desktop tools make them. */
-export function zip(files: Record<string, string>) {
+export function zip(files: Record<string, string | Buffer>) {
   const entries: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;

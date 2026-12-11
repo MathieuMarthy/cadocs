@@ -664,4 +664,6 @@ export const fr: Catalogue = {
   "news.0.3.3.feature.builtin": "trois plugins sont fournis : un thème sépia, un export en texte brut et une barre d'avancement.",
   "news.0.3.3.feature.uploads":
     "avec CADOCS_PLUGIN_UPLOAD, l'administrateur de l'instance installe et retire des versions de plugin depuis l'écran d'administration, sans redémarrage.",
+  "news.0.3.3.feature.catalogue":
+    "le guide d'utilisation a un catalogue de plugins, à commencer par un compteur de mots, chacun en zip prêt à installer.",
 };

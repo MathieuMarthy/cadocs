@@ -33,6 +33,10 @@ The binary carries three, in `crates/cadocs-server/plugins/`. Each is also an ex
 
 The `progress` plugin is also the fixture of the end-to-end walk through the screens (`web/e2e/plugins.spec.ts`), so a change to it is tested.
 
+## Official plugins
+
+Plugins the project maintains without building them in live in `plugins/<id>/<version>/` at the repository root, the current version of each only (ADR 0036). The guide's build (`guide/scripts/catalogue.ts`) zips each into `guide/public/plugins/<id>-<version>.zip` and lists them on its [plugin catalogue](https://mathieumarthy.github.io/cadocs/configure/catalogue), beside the built-in ones. `every_official_plugin_version_loads` in `crates/cadocs-server/tests/plugins.rs` fails if the library skips any of them. A new version replaces the old folder, and the published catalogue, built from the latest release tag, offers that release's versions only.
+
 ## Writing a plugin
 
 ### The manifest
@@ -51,7 +55,7 @@ The `progress` plugin is also the fixture of the end-to-end walk through the scr
 }
 ```
 
-`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
+`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. `description`, optional, is one English sentence of what the plugin does, which the guide's plugin catalogue shows; the server ignores it. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
 
 Files are served under `/plugins/<id>/<version>/` to logged-in users, with these extensions only: `.js`, `.mjs`, `.css`, `.json`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff2`. A module imports its siblings by relative path. Nothing loads from another origin: the content security policy is `'self'`.
 

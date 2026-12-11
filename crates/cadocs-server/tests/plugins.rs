@@ -653,3 +653,28 @@ async fn uploads_are_rate_limited() {
         "{last:?}"
     );
 }
+
+/// The official plugins of `plugins/` at the repository root, which the guide zips into its
+/// catalogue (ADR 0036): each version there loads beside the built-in ones, none is skipped.
+#[test]
+fn every_official_plugin_version_loads() {
+    use cadocs_server::plugins::{BuiltinPlugins, Library};
+
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let library = Library::load::<BuiltinPlugins>(&dir);
+    let mut folders = 0;
+    for id in fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap()) {
+        let id = id.file_name().into_string().unwrap();
+        for version in fs::read_dir(dir.join(&id)).unwrap() {
+            let version = version.unwrap().file_name().into_string().unwrap();
+            folders += 1;
+            assert!(
+                library
+                    .versions(&id)
+                    .any(|plugin| plugin.version == version && !plugin.builtin),
+                "plugins/{id}/{version} is skipped: its log line says why"
+            );
+        }
+    }
+    assert!(folders > 0, "plugins/ holds no version");
+}

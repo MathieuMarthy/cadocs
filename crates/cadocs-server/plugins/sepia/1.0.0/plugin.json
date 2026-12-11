@@ -4,5 +4,6 @@
   "family": "user",
   "api": 1,
   "name": { "en": "sepia theme", "fr": "thème sépia" },
+  "description": "Warm tones over the usual colours, light and dark",
   "css": "theme.css"
 }

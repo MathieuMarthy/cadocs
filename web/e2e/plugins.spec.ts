@@ -3,8 +3,9 @@
 // the editor. Content plugins draw their blocks while the workspace offers them (step 88). The
 // `errors` fixture fails a test on any uncaught error, so each failure is caught.
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
@@ -588,4 +589,35 @@ uploads("a higher version uploaded from the admin screen serves without a restar
   await again.goto(`${server.url}/?page=${id}`);
   await expect(editor(again).getByRole("slider", { name: "progress" })).toBeVisible();
   await expect(editor(again)).not.toContainText("progress 1.1.0");
+});
+
+uploads("a zip of the guide's catalogue installs from the admin screen and runs", async ({ page, server }) => {
+  // The guide's own script makes the zips its catalogue page serves (step U6).
+  const guide = resolve(import.meta.dirname, "../../guide");
+  execFileSync(process.execPath, [join(guide, "scripts/catalogue.ts")]);
+  const rows = JSON.parse(readFileSync(join(guide, ".vitepress/catalogue.json"), "utf8"));
+  const { zip: name } = rows.find((row: { id: string }) => row.id === "word-count");
+  const buffer = readFileSync(join(guide, "public/plugins", name));
+  const id = await server.page("plugins");
+  await asOwner(page, server);
+
+  await page.goto(`${server.url}/admin`);
+  const installed = page.getByRole("region", { name: "plugins" });
+  await installed.getByLabel("pick a zip").setInputFiles({ name, mimeType: "application/zip", buffer });
+  await installed.getByLabel("current password").fill(PASSWORD);
+  await installed.getByRole("button", { name: "install", exact: true }).click();
+  await expect(installed.getByRole("listitem").filter({ hasText: "word count" }).first()).toContainText("1.0.0");
+
+  await page.goto(`${server.url}/account/plugins`);
+  await page.getByRole("checkbox", { name: "use word count" }).check();
+  await page.goto(`${server.url}/?page=${id}`);
+  await editor(page).click();
+  await page.keyboard.type("One two three four five");
+  await menu(page).click();
+  // The click returns only once the alert is closed.
+  const said = new Promise<string>((done) =>
+    page.once("dialog", (dialog) => dialog.accept().then(() => done(dialog.message()))),
+  );
+  await page.getByRole("menuitem", { name: "count words" }).click();
+  expect(await said).toBe("5 words");
 });

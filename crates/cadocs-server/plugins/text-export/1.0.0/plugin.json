@@ -4,5 +4,6 @@
   "family": "user",
   "api": 1,
   "name": { "en": "plain text export", "fr": "export en texte brut" },
+  "description": "Saves the open page as plain text, from its more actions menu: the title, then one line per text block",
   "js": "index.js"
 }

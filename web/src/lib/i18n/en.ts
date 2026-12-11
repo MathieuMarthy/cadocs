@@ -632,4 +632,6 @@ export const en = {
   "news.0.3.3.feature.builtin": "three plugins come built in: a sepia theme, a plain text export and a progress bar block.",
   "news.0.3.3.feature.uploads":
     "with CADOCS_PLUGIN_UPLOAD set, the instance admin installs and removes plugin versions from the admin screen, with no restart.",
+  "news.0.3.3.feature.catalogue":
+    "the user guide has a plugin catalogue, starting with a word count plugin, each a zip ready to install.",
 } satisfies Record<string, string | { one?: string; other: string }>;
