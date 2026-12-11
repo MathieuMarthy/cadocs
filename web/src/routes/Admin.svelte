@@ -6,10 +6,11 @@
   import Menu, { type MenuItem } from "../components/Menu.svelte";
   import Shell from "../components/Shell.svelte";
   import { copy } from "../lib/actions";
-  import { api, type Page } from "../lib/api";
+  import { api, ApiError, installPlugin, type Page } from "../lib/api";
   import { Form } from "../lib/form.svelte";
   import { app, refreshSession } from "../lib/session.svelte";
-  import { t } from "../lib/i18n";
+  import { type Key, t } from "../lib/i18n";
+  import { en } from "../lib/i18n/en";
   import { type Installed, labelOf } from "../lib/plugins.svelte";
 
   interface AdminUser {
@@ -38,13 +39,78 @@
 
   onMount(() => void load(null));
 
-  let plugins = $state<(Installed & { builtin: boolean })[] | null>(null);
+  interface AdminPlugin extends Installed {
+    builtin: boolean;
+    versions: { version: string; builtin: boolean }[];
+  }
+
+  let plugins = $state<AdminPlugin[] | null>(null);
+  /** Whether the operator lets this screen install plugins (ADR 0036). */
+  let upload = $state(false);
   const pluginList = new Form();
-  onMount(() => {
-    void pluginList.run(async () => {
-      ({ plugins } = await api<{ plugins: (Installed & { builtin: boolean })[] }>("GET", "/admin/plugins"));
+  const loadPlugins = () =>
+    pluginList.run(async () => {
+      ({ upload, plugins } = await api<{ upload: boolean; plugins: AdminPlugin[] }>("GET", "/admin/plugins"));
     });
+  onMount(() => void loadPlugins());
+
+  /** Whether the account has a password to prove it is there; one with none needs a fresh login. */
+  let hasPassword = $state(true);
+  onMount(() => {
+    api<{ password: boolean }>("GET", "/me/identities").then(
+      (read) => (hasPassword = read.password),
+      () => {},
+    );
   });
+
+  /** What the password prompt confirms: a zip to install, or a version to remove. */
+  let pending = $state<{ file: File } | { id: string; version: string } | null>(null);
+  let pluginPassword = $state("");
+  let dragging = $state(false);
+  const pluginChange = new Form();
+  /** The server's details of the rule a refused zip broke, such as the entry or the manifest rule. */
+  let detail = $state("");
+
+  function ask(next: NonNullable<typeof pending>) {
+    pending = next;
+    pluginPassword = "";
+    pluginChange.problem = null;
+    pluginChange.fields = {};
+  }
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    dragging = false;
+    const file = event.dataTransfer?.files[0];
+    // A prompt whose request runs stays until it ends.
+    if (file && !pluginChange.busy) ask({ file });
+  }
+
+  /** A refused zip, in the catalogue's words for the rule it broke. */
+  function refusal(code: string) {
+    const key = `plugins.rule.${code}`;
+    return key in en ? t(key as Key, { detail }) : pluginChange.field("file");
+  }
+
+  async function confirmPlugin(event: SubmitEvent) {
+    event.preventDefault();
+    const what = pending;
+    if (!what) return;
+    const password = hasPassword ? pluginPassword : null;
+    const done = await pluginChange.run(async () => {
+      try {
+        if ("file" in what) return await installPlugin(what.file, password);
+        const path = `/admin/plugins/${encodeURIComponent(what.id)}/${encodeURIComponent(what.version)}`;
+        await api("DELETE", path, password === null ? {} : { current_password: password });
+      } catch (error) {
+        detail = error instanceof ApiError ? error.message : "";
+        throw error;
+      }
+    });
+    if (!done) return;
+    if (pending === what) pending = null;
+    await loadPlugins();
+  }
 
   /** A change to one's own account can end the session or the right to be here. */
   async function afterChange(id: string) {
@@ -192,6 +258,69 @@
   <section aria-labelledby="plugins-heading">
     <h2 id="plugins-heading">{t("plugins.title")}</h2>
     {#if pluginList.problem}<p class="problem" role="alert">{pluginList.problem}</p>{/if}
+    {#if upload}
+      <!-- svelte-ignore a11y_no_static_element_interactions (the button inside picks the same file) -->
+      <div
+        class="drop"
+        class:dragging
+        ondragover={(event) => {
+          event.preventDefault();
+          dragging = true;
+        }}
+        ondragleave={() => (dragging = false)}
+        ondrop={drop}
+      >
+        <span>{t("plugins.drop")}</span>
+        <label class="button">
+          {t("plugins.pick")}
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            disabled={pluginChange.busy}
+            onchange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              // Picking the same file again still asks.
+              event.currentTarget.value = "";
+              if (file) ask({ file });
+            }}
+          />
+        </label>
+      </div>
+    {:else if plugins}
+      <p class="meta">{t("plugins.uploadOff")}</p>
+    {/if}
+    {#if pending}
+      <form class="plugin-prompt" onsubmit={confirmPlugin}>
+        <p class="meta">
+          {"file" in pending
+            ? t("plugins.installOf", { file: pending.file.name })
+            : t("plugins.removeAsk", { name: `${pending.id} ${pending.version}` })}
+        </p>
+        {#if hasPassword}
+          <Field
+            label={t("form.currentPassword")}
+            type="password"
+            bind:value={pluginPassword}
+            autocomplete="current-password"
+            problem={pluginChange.field("current_password")}
+            {@attach focus}
+          />
+        {/if}
+        {#if pluginChange.fields.file}
+          <p class="problem" role="alert">{refusal(pluginChange.fields.file)}</p>
+        {/if}
+        {#if pluginChange.fields.session}<p class="problem" role="alert">{t("account.stale")}</p>{/if}
+        {#if pluginChange.problem}<p class="problem" role="alert">{pluginChange.problem}</p>{/if}
+        <div class="actions">
+          <button class="button" class:danger={!("file" in pending)} type="submit" disabled={pluginChange.busy}>
+            {t("file" in pending ? "plugins.install" : "plugins.remove")}
+          </button>
+          <button class="button secondary" type="button" disabled={pluginChange.busy} onclick={() => (pending = null)}>
+            {t("common.cancel")}
+          </button>
+        </div>
+      </form>
+    {/if}
     {#if plugins?.length === 0}<p class="meta">{t("plugins.none")}</p>{/if}
     <ul class="records">
       {#each plugins ?? [] as plugin (plugin.id)}
@@ -201,8 +330,84 @@
             <span class="badge">{t(plugin.family === "user" ? "plugins.user" : "plugins.content")}</span>
             {#if plugin.builtin}<span class="badge">{t("plugins.builtin")}</span>{/if}
           </span>
+          <ul class="versions record-link" aria-label={t("plugins.versionsOf", { name: labelOf(plugin.name) })}>
+            {#each plugin.versions as one (one.version)}
+              <li>
+                {one.version}
+                {#if one.builtin}
+                  <span class="badge">{t("plugins.builtin")}</span>
+                {:else if upload}
+                  <IconButton
+                    icon="trash-2"
+                    verb={t("plugins.remove")}
+                    label={t("plugins.removeOf", { name: `${plugin.id} ${one.version}` })}
+                    disabled={pluginChange.busy}
+                    onclick={() => ask({ id: plugin.id, version: one.version })}
+                  />
+                {/if}
+              </li>
+            {/each}
+          </ul>
         </li>
       {/each}
     </ul>
   </section>
 </Shell>
+
+<style>
+  /* The zone a zip is dropped on, its button picking one instead. */
+  .drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border: 1px dashed var(--line);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .drop.dragging {
+    border-color: var(--ink);
+  }
+
+  /* The input is the label's: hidden, it still takes focus and gets its name from the label. */
+  .drop input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .drop label {
+    position: relative;
+  }
+
+  .drop label:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .plugin-prompt {
+    margin-bottom: var(--space-4);
+  }
+
+  .versions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    font-size: 12px;
+    list-style: none;
+  }
+
+  .versions li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+</style>

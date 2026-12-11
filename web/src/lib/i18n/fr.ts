@@ -608,6 +608,25 @@ export const fr: Catalogue = {
   "plugins.offerOf": "proposer {name}",
   "plugins.mine": "dans mon menu slash",
   "plugins.mineOf": "{name} dans mon menu slash",
+  "plugins.uploadOff": "cet écran n'installe aucun plugin : l'opérateur l'active avec CADOCS_PLUGIN_UPLOAD=true.",
+  "plugins.drop": "déposez ici le zip d'une version de plugin, ou",
+  "plugins.pick": "choisir un zip",
+  "plugins.install": "installer",
+  "plugins.installOf": "installer {file} ? les prochains chargements de page l'obtiennent, les onglets ouverts gardent leur version jusqu'à leur rechargement.",
+  "plugins.remove": "retirer",
+  "plugins.removeOf": "retirer {name}",
+  "plugins.removeAsk": "retirer {name} ? la version en dessous resert, s'il y en a une.",
+  "plugins.versionsOf": "versions de {name}",
+  "plugins.rule.invalid": "ce n'est pas un fichier zip : {detail}",
+  "plugins.rule.too_many_entries": "le zip contient plus de 500 entrées",
+  "plugins.rule.layout": "plugin.json doit être à la racine du zip, ou dans un seul dossier qui contient tout",
+  "plugins.rule.link": "le zip contient un lien : {detail}",
+  "plugins.rule.name": "un nom du zip est refusé : {detail}",
+  "plugins.rule.too_large": "le plugin dépasse 50 Mio une fois décompressé",
+  "plugins.rule.manifest": "plugin.json enfreint une règle : {detail}",
+  "plugins.rule.installed": "cette version est déjà installée",
+  "plugins.rule.builtin": "un plugin intégré a cette version",
+  "plugins.rule.family": "sa famille diffère de celle des versions installées de ce plugin",
 
   "news.title": "nouveautés de {version}",
   "news.close": "fermer",
@@ -643,4 +662,6 @@ export const fr: Catalogue = {
   "news.0.3.3.feature.plugins":
     "des plugins : l'opérateur les installe, un admin de l'espace de travail propose des blocs de contenu, et chacun choisit les siens dans son compte.",
   "news.0.3.3.feature.builtin": "trois plugins sont fournis : un thème sépia, un export en texte brut et une barre d'avancement.",
+  "news.0.3.3.feature.uploads":
+    "avec CADOCS_PLUGIN_UPLOAD, l'administrateur de l'instance installe et retire des versions de plugin depuis l'écran d'administration, sans redémarrage.",
 };

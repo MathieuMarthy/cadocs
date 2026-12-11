@@ -579,6 +579,25 @@ export const en = {
   "plugins.offerOf": "offer {name}",
   "plugins.mine": "in my slash menu",
   "plugins.mineOf": "{name} in my slash menu",
+  "plugins.uploadOff": "this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.",
+  "plugins.drop": "drop the zip of a plugin version here, or",
+  "plugins.pick": "pick a zip",
+  "plugins.install": "install",
+  "plugins.installOf": "install {file}? the next page loads get it, open tabs keep their version until they reload.",
+  "plugins.remove": "remove",
+  "plugins.removeOf": "remove {name}",
+  "plugins.removeAsk": "remove {name}? the version below it serves again, if there is one.",
+  "plugins.versionsOf": "versions of {name}",
+  "plugins.rule.invalid": "this is not a zip file: {detail}",
+  "plugins.rule.too_many_entries": "the zip holds more than 500 entries",
+  "plugins.rule.layout": "plugin.json must be at the root of the zip, or in one folder that holds everything",
+  "plugins.rule.link": "the zip holds a link: {detail}",
+  "plugins.rule.name": "a name in the zip is refused: {detail}",
+  "plugins.rule.too_large": "the plugin unpacks to more than 50 MiB",
+  "plugins.rule.manifest": "plugin.json breaks a rule: {detail}",
+  "plugins.rule.installed": "this version is already installed",
+  "plugins.rule.builtin": "a built-in plugin has this version",
+  "plugins.rule.family": "its family differs from the installed versions of this plugin",
 
   "news.title": "what's new in {version}",
   "news.close": "close",
@@ -611,4 +630,6 @@ export const en = {
   "news.0.3.3.feature.plugins":
     "plugins: the operator installs them, a workspace admin offers content blocks, and each person picks theirs in their account.",
   "news.0.3.3.feature.builtin": "three plugins come built in: a sepia theme, a plain text export and a progress bar block.",
+  "news.0.3.3.feature.uploads":
+    "with CADOCS_PLUGIN_UPLOAD set, the instance admin installs and removes plugin versions from the admin screen, with no restart.",
 } satisfies Record<string, string | { one?: string; other: string }>;

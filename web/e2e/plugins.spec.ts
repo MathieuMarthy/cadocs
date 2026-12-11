@@ -10,7 +10,8 @@ import { expect, type Page } from "@playwright/test";
 
 import { grant } from "./editing.ts";
 import { asOwner, memberPage, test } from "./fixtures.ts";
-import { TestServer } from "./server.ts";
+import { PASSWORD, TestServer } from "./server.ts";
+import { zip } from "./zip.ts";
 
 type Files = Record<string, string>;
 
@@ -387,11 +388,15 @@ test("the screens list, offer and enable the built-in plugins", async ({ page, s
   await page.goto(`${server.url}/admin`);
   const installed = page.getByRole("region", { name: "plugins" });
   const item = (name: string) => installed.getByRole("listitem").filter({ hasText: name });
-  await expect(installed.getByRole("listitem")).toHaveCount(3);
+  await expect(installed.locator("li.record")).toHaveCount(3);
   await expect(item("sepia theme")).toContainText("1.0.0");
   await expect(item("sepia theme")).toContainText("user");
   await expect(item("plain text export")).toContainText("user");
   await expect(item("progress bar")).toContainText("content");
+  // Uploads are off: the screen names the variable, and takes no file.
+  await expect(installed).toContainText("CADOCS_PLUGIN_UPLOAD=true");
+  await expect(installed.getByLabel("pick a zip")).toHaveCount(0);
+  await expect(item("progress bar").getByRole("button", { name: /^remove/ })).toHaveCount(0);
 
   // User plugins, off by default, apply once enabled and the app loads again.
   await page.goto(`${server.url}/account/plugins`);
@@ -473,4 +478,114 @@ test("the account's plugin list that fails to load says so once", async ({ page,
   await page.waitForTimeout(1000);
   // Once at boot, once for the screen.
   expect(asked).toBeLessThanOrEqual(2);
+});
+
+/** A server that takes plugin uploads (ADR 0036). */
+const uploads = test.extend({
+  server: async ({}, use) => {
+    const server = await TestServer.start({ CADOCS_PLUGIN_UPLOAD: "true" });
+    await use(server);
+    await server.dispose();
+  },
+});
+
+uploads("a higher version uploaded from the admin screen serves without a restart, and goes", async ({
+  page,
+  server,
+}) => {
+  const { workspaceId } = await server.session();
+  await server.call("PUT", `/workspaces/${workspaceId}/plugins/progress`);
+  const id = await server.page("plugins");
+  await asOwner(page, server);
+  await page.goto(`${server.url}/?page=${id}`);
+  await editor(page).click();
+  await insert(page, "progress");
+  await expect(editor(page).getByRole("slider", { name: "progress" })).toBeVisible();
+
+  // Its own view says which version draws it.
+  const manifest = {
+    id: "progress",
+    version: "1.1.0",
+    family: "content",
+    api: 1,
+    name: { en: "progress bar", fr: "barre d'avancement" },
+    js: "index.js",
+    css: "style.css",
+    kinds: ["bar"],
+    enabled_by_default: true,
+  };
+  const archive = zip({
+    "progress-1.1.0/plugin.json": JSON.stringify(manifest),
+    "progress-1.1.0/index.js": `export default function (cadocs) {
+      cadocs.block({
+        kind: "bar",
+        label: ${label("progress bar")},
+        create: () => ({ data: { value: 0 }, text: "progress: 0%" }),
+        view({ dom }) { dom.textContent = "progress 1.1.0"; },
+      });
+    }`,
+    "progress-1.1.0/style.css": "",
+    "progress-1.1.0/README.md": "left out",
+  });
+  const file = { name: "progress-1.1.0.zip", mimeType: "application/zip", buffer: archive };
+
+  await page.goto(`${server.url}/admin`);
+  const installed = page.getByRole("region", { name: "plugins" });
+  const item = (name: string) => installed.getByRole("listitem").filter({ hasText: name });
+  await expect(installed).not.toContainText("CADOCS_PLUGIN_UPLOAD");
+
+  // Picked with the button: the password is asked, and a wrong one refused.
+  await installed.getByLabel("pick a zip").setInputFiles(file);
+  const password = installed.getByLabel("current password");
+  await password.fill("not the password");
+  await installed.getByRole("button", { name: "install", exact: true }).click();
+  await expect(installed.getByRole("alert")).toHaveText("wrong");
+  // While it runs, the prompt cannot be cancelled nor replaced by another zip.
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/v1/admin/plugins", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await password.fill(PASSWORD);
+  await installed.getByRole("button", { name: "install", exact: true }).click();
+  await expect(installed.getByRole("button", { name: "cancel" })).toBeDisabled();
+  await expect(installed.getByLabel("pick a zip")).toBeDisabled();
+  release();
+  await page.unroute("**/api/v1/admin/plugins");
+  await expect(password).toBeHidden();
+  const progress = item("progress bar").first();
+  await expect(progress).toContainText("progress 1.1.0");
+  await expect(progress.getByRole("listitem")).toHaveText([/^1\.1\.0/, /^1\.0\.0\s*built-in/]);
+
+  // Dropped again, it is refused with the rule it broke, and nothing changes.
+  const dataTransfer = await page.evaluateHandle((bytes) => {
+    const transfer = new DataTransfer();
+    const zipped = new File([new Uint8Array(bytes)], "progress-1.1.0.zip", { type: "application/zip" });
+    transfer.items.add(zipped);
+    return transfer;
+  }, [...archive]);
+  await installed.getByText("drop the zip of a plugin version here").dispatchEvent("drop", { dataTransfer });
+  await password.fill(PASSWORD);
+  await installed.getByRole("button", { name: "install", exact: true }).click();
+  await expect(installed.getByRole("alert")).toContainText("this version is already installed");
+
+  // A new tab gets the new version, with no restart.
+  const tab = await page.context().newPage();
+  await tab.goto(`${server.url}/?page=${id}`);
+  await expect(editor(tab)).toContainText("progress 1.1.0");
+  await tab.close();
+
+  // Removed, the built-in version serves again.
+  await installed.getByRole("button", { name: "cancel" }).click();
+  await progress.getByRole("button", { name: "remove progress 1.1.0" }).click();
+  await password.fill(PASSWORD);
+  await installed.getByRole("button", { name: "remove", exact: true }).click();
+  await expect(password).toBeHidden();
+  await expect(progress).toContainText("progress 1.0.0");
+  await expect(progress.getByRole("listitem")).toHaveCount(1);
+  const again = await page.context().newPage();
+  await again.goto(`${server.url}/?page=${id}`);
+  await expect(editor(again).getByRole("slider", { name: "progress" })).toBeVisible();
+  await expect(editor(again)).not.toContainText("progress 1.1.0");
 });
