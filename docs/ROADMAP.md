@@ -70,6 +70,30 @@ Exit criteria met: no plugin, withdrawn, removed from the disk or failing (at im
 
 Step 91's review of the file serving, the block's `data`, public pages and the routes found no fault. Still left open, in the [web notes](notes/web.md#plugins): while a page of another workspace opens, the blocks of a plugin the first workspace offers may draw until the second's list comes in.
 
+## Plugin uploads
+
+Purpose: the instance admin installs and removes plugins from the admin screen, with no restart, once the operator allows it, and the guide offers the official plugins as zips to download (ADR 0036). Plugin authors then share their own without a pull request here.
+
+The stage comes before the rest of V2, with its own numbering: a session takes its first unchecked step before V2's.
+
+- [ ] Step U1: the library reloads. `AppState` holds the library behind a lock that a reload swaps whole, `Library::load` serves both startup and reload, and every reader takes one snapshot per request. Done when a test sees a version folder added after start serve after a reload, while a request holding the old library still answers from it.
+- [ ] Step U2: unpacking. `plugins::install` takes a zip file and the data folder, and `plugins::remove` one version, with the rules of ADR 0036: layout (root or one top folder), entry and size limits counted while reading, refused names and links, left-out extensions, startup manifest rules plus the installed, built-in and family checks, a temporary folder renamed at the end. Reuses the streamed reading of the Markdown import. Done when a unit test per refusal shows nothing written, and a valid archive gives the same folder a copy by hand would.
+- [ ] Step U3: routes and variable. `CADOCS_PLUGIN_UPLOAD` in `Config` and `OPERATIONS.md`, with its warning. `POST /admin/plugins` (the zip as the body, `current_password` or a fresh session, rate limited, its own body limit) and `DELETE /admin/plugins/{id}/{version}`, both `404` while the variable is unset and both followed by a reload. `GET /admin/plugins` adds `upload` and every installed version, so the screen can remove one. `API.md`, the rows of `PERMISSIONS.md` and its sentence about installing, the permission matrix tests. Done when the matrix covers both routes with the variable on and off.
+- [ ] Step U4: backup. `cadocs backup` and `restore` copy `plugins/`, and the Operate page of the guide says so. Done when a restore test brings back an installed plugin that serves.
+- [ ] Step U5: the screen. In the instance admin's `plugins`: a drop zone with a button to pick the file, the password prompt, each refusal shown with its rule, the versions of each plugin with `remove`, and, while the variable is unset, the sentence that names it. Brut components, catalogue entries in `en.ts` and `fr.ts`, release notes. Done when an end-to-end test uploads a higher version of `progress`, sees it serve in a new tab without a restart, removes it and sees the built-in one back.
+- [ ] Step U6: official plugins and the catalogue. `plugins/` at the repository root, a server test that loads it as a library and fails on any skipped version, a guide script that zips each plugin into `guide/public/plugins/` and the data of a catalogue page (name, family, version, what it does, the zip), with the built-in plugins listed as included. Done when the guide builds the page and a zip it serves installs through the screen.
+- [ ] Step U7: guide pages. Install plugins from the screen, with screenshots, turning uploads on (the variable, the Docker setup with a writable `plugins/`, the risk), packaging a plugin as a zip for its authors, and `PLUGINS.md#installing` updated for both ways. Done when a reviewer that did not write it installs a catalogue plugin by following the guide alone.
+- [ ] Step U8: exit review. Each exit criterion below checked, a security review of the archive handling and the routes, binary size and RSS thresholds.
+
+Exit criteria:
+
+- [ ] With the variable unset, no route installs or removes code, and the screen names the variable.
+- [ ] An archive that leaves its folder, holds a link, passes a limit, repeats an installed or built-in version, or changes a plugin's family is refused and writes nothing, each with its test.
+- [ ] An install serves new page loads without a restart, and removing the serving version brings back the one below it, with an end-to-end test.
+- [ ] Backup and restore carry the plugins installed from the screen.
+- [ ] The guide lists the official plugins with a zip each, and someone with only the guide installs one.
+- [ ] The binary size and the RSS thresholds of the MVP still hold.
+
 ## V2
 
 Purpose: larger deployments and finer control.
@@ -88,7 +112,7 @@ Scope:
 The PostgreSQL store comes last, so that every table of the stage is written once before it has two implementations.
 
 - [ ] Step 92: page labels. `page_labels`, labels on a page, a filter in the tree and in search.
-- [ ] Step 93: audit log, storage. `audit_log` table, entries written by the sensitive handlers, purge by a job.
+- [ ] Step 93: audit log, storage. `audit_log` table, entries written by the sensitive handlers, plugin installs and removals among them (ADR 0036), purge by a job.
 - [ ] Step 94: audit log, screen. The instance admin view with its filters.
 - [ ] Step 95: page restrictions, rules. Model, store and the rules of `cadocs-core` (ADR 0009: a restriction only narrows access).
 - [ ] Step 96: page restrictions, reading paths. Tree, search, WebSocket, and sockets closed through `access_changed`.
@@ -96,7 +120,7 @@ The PostgreSQL store comes last, so that every table of the stage is written onc
 - [ ] Step 98: API tokens. `api_tokens`, creation, scope, revocation, REST authentication.
 - [ ] Step 99: webhooks. `webhooks` table, signed payloads, delivery by a job with retries, the screen.
 - [ ] Step 100: MCP server on API tokens: read, search and write pages with the person's permissions.
-- [ ] Step 101: embeds through iframes with an allow-list that fits the CSP, likely as a built-in content plugin.
+- [ ] Step 101: embeds through iframes with an allow-list that fits the CSP, as the first official content plugin of the catalogue, not built in (ADR 0036).
 - [ ] Step 102: attachment text extraction. Measure the memory first, and go further only if the thresholds hold.
 - [ ] Step 103: PostgreSQL, the store abstraction, with no change of behaviour on SQLite.
 - [ ] Step 104: PostgreSQL, the implementation, passing the same test suite.

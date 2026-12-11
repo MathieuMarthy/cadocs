@@ -1,6 +1,6 @@
 # ADR 0034: Plugin manifest, serving version and public JS API
 
-Status: accepted
+Status: accepted. Uploads from the admin screen reload the library with no restart (ADR 0036).
 
 ## Context
 

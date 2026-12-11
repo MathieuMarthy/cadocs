@@ -1,6 +1,6 @@
 # ADR 0016: Plugins from an operator library, with one envelope node for content
 
-Status: accepted
+Status: accepted. Its rule that the admin interface never accepts code holds only while uploads are off (ADR 0036).
 
 ## Context
 
