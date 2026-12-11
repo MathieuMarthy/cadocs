@@ -48,8 +48,8 @@ async fn list_mine<S: AccountStore, A>(
     Extension(current): Extension<CurrentSession>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let choices = state.store.user_plugins(&current.user.id).await?;
-    let plugins: Vec<_> = state
-        .plugins
+    let library = state.plugins.library();
+    let plugins: Vec<_> = library
         .plugins()
         .filter(|plugin| plugin.family == Family::User)
         .map(|plugin| Chosen {
@@ -71,6 +71,7 @@ async fn choose_mine<S: AccountStore, A>(
 ) -> Result<StatusCode, ApiError> {
     let installed = state
         .plugins
+        .library()
         .plugins()
         .any(|plugin| plugin.id == id && plugin.family == Family::User);
     if !installed {
@@ -95,6 +96,7 @@ struct Offered<'a> {
 fn installed_content<S, A>(state: &AppState<S, A>, id: &str) -> bool {
     state
         .plugins
+        .library()
         .plugins()
         .any(|plugin| plugin.id == id && plugin.family == Family::Content)
 }
@@ -108,8 +110,8 @@ async fn list_offered<S: WorkspaceStore, A>(
         .store
         .offered_plugins(&workspace, &current.user.id)
         .await?;
-    let plugins: Vec<_> = state
-        .plugins
+    let library = state.plugins.library();
+    let plugins: Vec<_> = library
         .plugins()
         .filter(|plugin| plugin.family == Family::Content)
         .filter_map(|plugin| {

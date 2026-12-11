@@ -1,10 +1,14 @@
 //! The plugin library (ADR 0016, ADR 0034): the versions installed in `data/plugins/<id>/<version>/`
-//! and those built into the binary, read once at startup, and their files served under `/plugins/`.
+//! and those built into the binary, read at startup and again after a change (ADR 0036), and their
+//! files served under `/plugins/`. The instance admin installs and removes versions from a zip
+//! (ADR 0036) when the operator allows it.
 
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::fs;
-use std::io::Read;
+use std::io::{self, ErrorKind, Read, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use axum::body::Body;
 use axum::extract::rejection::PathRejection;
@@ -17,6 +21,11 @@ use rust_embed::{EmbeddedFile, RustEmbed};
 use serde::{Deserialize, Serialize};
 use tokio_util::io::ReaderStream;
 
+use tokio::io::{AsyncReadExt, AsyncSeekExt, BufReader};
+use tokio_util::compat::FuturesAsyncReadCompatExt;
+
+use crate::api::markdown::{check_directory, unreadable_zip};
+use crate::api::{ApiError, ErrorCode};
 use crate::{AppState, session};
 
 /// The plugins built into the binary, laid out as `data/plugins/` is (`docs/PLUGINS.md`).
@@ -29,7 +38,13 @@ pub struct BuiltinPlugins;
 const API_VERSIONS: [u32; 1] = [1];
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_NAME_CHARS: usize = 60;
+const MAX_DESCRIPTION_CHARS: usize = 300;
 const MAX_KINDS: usize = 20;
+/// Entries and unpacked bytes of an uploaded zip (ADR 0036). The bytes are counted as read.
+const MAX_UPLOAD_ENTRIES: u16 = 500;
+const MAX_UPLOAD_UNPACKED: u64 = 50 * 1024 * 1024;
+/// The mode bits of a symbolic link in a zip entry's unix attributes.
+const LINK_MODE: u16 = 0o120_000;
 const CACHE: &str = "private, max-age=31536000, immutable";
 /// What a path segment of an entry address keeps unescaped.
 const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
@@ -68,6 +83,14 @@ pub struct Name {
     pub fr: String,
 }
 
+/// A description is `{ en, fr }`, or one English string as step U6 wrote it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Description {
+    Both(Name),
+    English(String),
+}
+
 /// `plugin.json`. Unknown fields are ignored, so a later field does not break this release.
 #[derive(Deserialize)]
 struct Manifest {
@@ -76,6 +99,7 @@ struct Manifest {
     family: Family,
     api: u32,
     name: Name,
+    description: Option<Description>,
     js: Option<String>,
     css: Option<String>,
     kinds: Option<Vec<String>>,
@@ -92,6 +116,7 @@ pub struct Plugin {
     /// The plugin API version it was written for, which the web loader checks again.
     pub api: u32,
     pub name: Name,
+    pub description: Option<Name>,
     pub kinds: Vec<String>,
     pub enabled_by_default: bool,
     pub builtin: bool,
@@ -216,10 +241,115 @@ impl Library {
             .map(|one| &one.plugin)
     }
 
+    /// Every version of `id`, highest first, as the admin list shows them.
+    pub fn versions(&self, id: &str) -> impl Iterator<Item = &Plugin> {
+        self.installed
+            .iter()
+            .filter(move |one| one.plugin.id == id)
+            .map(|one| &one.plugin)
+    }
+
     fn version(&self, id: &str, version: &str) -> Option<&Installed> {
         self.installed
             .iter()
             .find(|one| one.plugin.id == id && one.plugin.version == version)
+    }
+}
+
+/// The library behind a lock that a reload swaps whole (ADR 0036). A request takes one snapshot
+/// with `library` and answers from it, whatever reloads meanwhile. The default holds no plugin.
+pub struct Plugins {
+    current: RwLock<Arc<Library>>,
+    dir: PathBuf,
+    load: fn(&Path) -> Library,
+    /// Keeps reloads in order, so a slow one cannot swap in a reading older than the last.
+    reloading: Mutex<()>,
+    /// One install or removal at a time, each checked against the library the last one left.
+    changing: tokio::sync::Mutex<()>,
+}
+
+impl Default for Plugins {
+    fn default() -> Self {
+        Self {
+            current: RwLock::default(),
+            dir: PathBuf::new(),
+            load: |_| Library::default(),
+            reloading: Mutex::new(()),
+            changing: tokio::sync::Mutex::new(()),
+        }
+    }
+}
+
+impl Plugins {
+    /// Reads the library as `Library::load` does, and keeps how to read it again.
+    pub fn load<B: RustEmbed>(dir: PathBuf) -> Self {
+        let load = Library::load::<B>;
+        Self {
+            current: RwLock::new(Arc::new(load(&dir))),
+            dir,
+            load,
+            reloading: Mutex::new(()),
+            changing: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    /// The library as it is now, to read once per request.
+    pub fn library(&self) -> Arc<Library> {
+        self.current
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Reads the folders again and swaps the library. It reads the disk: call it off the async
+    /// workers.
+    pub fn reload(&self) {
+        let _order = self
+            .reloading
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let fresh = Arc::new((self.load)(&self.dir));
+        *self.current.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+    }
+
+    /// `install`, then a reload. It runs in its own task, so a client that goes away cannot leave
+    /// a version on disk that the library does not serve.
+    pub async fn install(self: &Arc<Self>, file: tokio::fs::File) -> Result<Plugin, ApiError> {
+        let this = self.clone();
+        let task = tokio::spawn(async move {
+            let _turn = this.changing.lock().await;
+            let plugin = install(file, this.data()?, &this.library()).await?;
+            let reload = this.clone();
+            tokio::task::spawn_blocking(move || reload.reload())
+                .await
+                .map_err(ApiError::internal)?;
+            Ok(plugin)
+        });
+        task.await.map_err(ApiError::internal)?
+    }
+
+    /// `remove`, then a reload, in its own task as `install`.
+    pub async fn remove(self: &Arc<Self>, id: String, version: String) -> Result<(), ApiError> {
+        let this = self.clone();
+        let task = tokio::spawn(async move {
+            let _turn = this.changing.lock().await;
+            let plugins = this.clone();
+            tokio::task::spawn_blocking(move || {
+                remove(plugins.data()?, &plugins.library(), &id, &version)?;
+                plugins.reload();
+                Ok(())
+            })
+            .await
+            .map_err(ApiError::internal)?
+        });
+        task.await.map_err(ApiError::internal)?
+    }
+
+    /// The data folder, which holds `plugins/`.
+    fn data(&self) -> Result<&Path, ApiError> {
+        self.dir
+            .parent()
+            .ok_or_else(|| ApiError::internal("the plugin library has no data folder"))
     }
 }
 
@@ -317,6 +447,18 @@ fn check(
             return Err(format!("the {lang} name is not 1 to 60 characters"));
         }
     }
+    let description = manifest.description.map(|description| match description {
+        Description::Both(both) => both,
+        Description::English(en) => Name { fr: en.clone(), en },
+    });
+    if let Some(description) = &description {
+        for (lang, text) in [("en", &description.en), ("fr", &description.fr)] {
+            let length = text.trim().chars().count();
+            if !(1..=MAX_DESCRIPTION_CHARS).contains(&length) {
+                return Err(format!("the {lang} description is not 1 to 300 characters"));
+            }
+        }
+    }
     for (field, entry, extension) in [("js", &manifest.js, ".js"), ("css", &manifest.css, ".css")] {
         if let Some(entry) = entry
             && (!entry.ends_with(extension) || !safe_path(entry) || !exists(entry))
@@ -358,6 +500,7 @@ fn check(
         family: manifest.family,
         api: manifest.api,
         name: manifest.name,
+        description,
         kinds,
         enabled_by_default: manifest.enabled_by_default,
         builtin: false,
@@ -376,9 +519,10 @@ fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-/// A relative path with no empty, `.` or `..` segment and no backslash.
+/// A relative path with no empty, `.` or `..` segment, no backslash and no NUL, which no file
+/// name can hold.
 fn safe_path(path: &str) -> bool {
-    !path.contains('\\')
+    !path.contains(['\\', '\0'])
         && path
             .split('/')
             .all(|segment| !matches!(segment, "" | "." | ".."))
@@ -388,6 +532,226 @@ fn safe_path(path: &str) -> bool {
 fn disk_file(root: &Path, path: &str) -> Option<PathBuf> {
     let file = root.join(path).canonicalize().ok()?;
     file.starts_with(root).then_some(file)
+}
+
+/// A refused upload, with the rule it broke.
+fn refused(problem: &'static str, rule: impl Into<Cow<'static, str>>) -> ApiError {
+    ApiError::new(ErrorCode::ValidationFailed)
+        .with_field("file", problem)
+        .with_message(rule)
+}
+
+fn unwritable(folder: &Path, error: io::Error) -> ApiError {
+    let message = format!("cannot write into {}: {error}", folder.display());
+    ApiError::internal(&message).with_message(message)
+}
+
+/// A folder of the data folder, outside `plugins/`, removed when dropped.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    /// A fresh name, the folder not made yet.
+    fn name(data: &Path) -> Result<Self, ApiError> {
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).map_err(ApiError::internal)?;
+        let hex: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+        Ok(Self(data.join(format!(".plugin-{hex}"))))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        // Gone already once renamed into place.
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Unpacks a plugin zip into `data/plugins/<id>/<version>/` with the rules of ADR 0036, and
+/// answers the version installed. A refusal leaves `data` as it was. The caller reloads.
+#[allow(deprecated)] // async_zip 0.0.19 deprecates its seekable reader, as in `api::markdown`.
+pub async fn install(
+    mut file: tokio::fs::File,
+    data: &Path,
+    library: &Library,
+) -> Result<Plugin, ApiError> {
+    use async_zip::Compression;
+    use async_zip::base::read::seek::ZipFileReader;
+
+    check_directory(&mut file, MAX_UPLOAD_ENTRIES).await?;
+    file.seek(SeekFrom::Start(0))
+        .await
+        .map_err(ApiError::internal)?;
+    let mut reader = ZipFileReader::with_tokio(BufReader::new(file))
+        .await
+        .map_err(unreadable_zip)?;
+    // Every name is checked before an entry is read.
+    let mut files = Vec::new();
+    for (index, entry) in reader.file().entries().iter().enumerate() {
+        let name = std::str::from_utf8(entry.filename().as_bytes())
+            .map_err(|_| refused("name", "an entry name is not UTF-8"))?;
+        if entry
+            .unix_permissions()
+            .is_some_and(|mode| mode & 0o170_000 == LINK_MODE)
+        {
+            return Err(refused("link", format!("the entry {name:?} is a link")));
+        }
+        let folder = name.strip_suffix('/');
+        if !safe_path(folder.unwrap_or(name)) {
+            return Err(refused(
+                "name",
+                format!(
+                    "the entry {name:?} is absolute or holds an empty, . or .. segment, a backslash or a NUL"
+                ),
+            ));
+        }
+        if !matches!(
+            entry.compression(),
+            Compression::Stored | Compression::Deflate
+        ) {
+            return Err(unreadable_zip(
+                async_zip::error::ZipError::CompressionNotSupported(0),
+            ));
+        }
+        if folder.is_none() {
+            files.push((index, name.to_owned()));
+        }
+    }
+    let top = if files.iter().any(|(_, name)| name == "plugin.json") {
+        String::new()
+    } else {
+        let top = files
+            .first()
+            .and_then(|(_, name)| name.split_once('/'))
+            .map(|(top, _)| format!("{top}/"))
+            .unwrap_or_default();
+        let inside = |name: &String| !top.is_empty() && name.starts_with(&top);
+        if !files.iter().all(|(_, name)| inside(name))
+            || !files
+                .iter()
+                .any(|(_, name)| *name == format!("{top}plugin.json"))
+        {
+            return Err(refused(
+                "layout",
+                "plugin.json is neither at the root nor in one top folder that holds everything",
+            ));
+        }
+        top
+    };
+
+    let scratch = Scratch::name(data)?;
+    tokio::fs::create_dir(&scratch.0)
+        .await
+        .map_err(|error| unwritable(data, error))?;
+    let mut left = MAX_UPLOAD_UNPACKED;
+    for (index, name) in &files {
+        let relative = &name[top.len()..];
+        // A README or a LICENSE is left out, as the server would never serve it.
+        if content_type(relative).is_none() {
+            continue;
+        }
+        let path = scratch.0.join(relative);
+        let shared = |error: io::Error| match error.kind() {
+            ErrorKind::AlreadyExists | ErrorKind::NotADirectory => {
+                refused("name", format!("the entry {name:?} clashes with another"))
+            }
+            _ => unwritable(data, error),
+        };
+        if let Some(parent) = path.parent() {
+            tokio::fs::create_dir_all(parent).await.map_err(shared)?;
+        }
+        let mut out = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .await
+            .map_err(shared)?;
+        let entry = reader
+            .reader_without_entry(*index)
+            .await
+            .map_err(unreadable_zip)?;
+        let copied = tokio::io::copy(&mut entry.compat().take(left + 1), &mut out)
+            .await
+            .map_err(|error| match error.kind() {
+                ErrorKind::InvalidData | ErrorKind::UnexpectedEof => {
+                    unreadable_zip(async_zip::error::ZipError::UnableToLocateEOCDR)
+                }
+                _ => unwritable(data, error),
+            })?;
+        left = left
+            .checked_sub(copied)
+            .ok_or_else(|| refused("too_large", "the plugin unpacks to more than 50 MiB"))?;
+    }
+
+    // The folder names come from the manifest, which `read_folder` then checks.
+    #[derive(Deserialize, Default)]
+    struct Names {
+        id: String,
+        version: String,
+    }
+    let names = tokio::fs::read(scratch.0.join("plugin.json"))
+        .await
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Names>(&bytes).ok())
+        .unwrap_or_default();
+    let (plugin, ..) = read_folder(&scratch.0, &names.id, &names.version)
+        .map_err(|rule| refused("manifest", rule))?;
+    if let Some(one) = library.version(&plugin.id, &plugin.version) {
+        return Err(if one.plugin.builtin {
+            refused("builtin", "a built-in plugin has this version")
+        } else {
+            refused("installed", "this version is already installed")
+        });
+    }
+    if library
+        .plugins()
+        .any(|one| one.id == plugin.id && one.family != plugin.family)
+    {
+        return Err(refused(
+            "family",
+            "its family differs from the installed versions of this id",
+        ));
+    }
+    let folder = data.join("plugins").join(&plugin.id);
+    let target = folder.join(&plugin.version);
+    tokio::fs::create_dir_all(&folder)
+        .await
+        .map_err(|error| unwritable(&folder, error))?;
+    if let Err(error) = tokio::fs::rename(&scratch.0, &target).await {
+        // A version folder the library skipped, or one installed meanwhile.
+        if tokio::fs::symlink_metadata(&target).await.is_ok() {
+            return Err(refused("installed", "this version is already installed"));
+        }
+        let _ = tokio::fs::remove_dir(&folder).await;
+        return Err(unwritable(&folder, error));
+    }
+    Ok(plugin)
+}
+
+/// Removes one version installed on disk (ADR 0036): a built-in one cannot be. It reads the
+/// disk, so call it off the async workers. The caller reloads.
+pub fn remove(data: &Path, library: &Library, id: &str, version: &str) -> Result<(), ApiError> {
+    let installed = library
+        .version(id, version)
+        .ok_or_else(|| ApiError::new(ErrorCode::NotFound))?;
+    if installed.folder.is_none() {
+        return Err(ApiError::new(ErrorCode::ValidationFailed)
+            .with_field("version", "builtin")
+            .with_message("a built-in version cannot be removed"));
+    }
+    // The names come from the library, so they are a valid id and version.
+    let folder = data.join("plugins").join(id);
+    let gone = Scratch::name(data)?;
+    // Renamed first, so the version is whole or absent, then deleted.
+    match fs::rename(folder.join(version), &gone.0) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            return Err(ApiError::new(ErrorCode::NotFound));
+        }
+        Err(error) => return Err(unwritable(&folder, error)),
+    }
+    // Fails while another version is left, as it should.
+    let _ = fs::remove_dir(&folder);
+    Ok(())
 }
 
 /// The types served, by extension. Any other file is a `404`.
@@ -420,15 +784,16 @@ pub async fn serve<S: AccountStore, A>(
     if !matches!(session::current(&state, &headers).await, Ok(Some(_))) {
         return not_found();
     }
+    let library = state.plugins.library();
     let (Some(installed), true, Some(kind)) = (
-        state.plugins.version(&id, &version),
+        library.version(&id, &version),
         safe_path(&path),
         content_type(&path),
     ) else {
         return not_found();
     };
     let body = match &installed.folder {
-        None => match (state.plugins.builtin)(&format!("{id}/{version}/{path}")) {
+        None => match (library.builtin)(&format!("{id}/{version}/{path}")) {
             Some(file) => Body::from(file.data),
             None => return not_found(),
         },
@@ -506,6 +871,29 @@ mod tests {
     }
 
     #[test]
+    fn a_reload_serves_a_folder_added_after_start_and_keeps_old_snapshots() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let plugins = Plugins::load::<BuiltinPlugins>(dir.path().to_owned());
+        let before = plugins.library();
+        let folder = dir.path().join("kanban/1.2.0");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("plugin.json"), manifest(serde_json::json!({}))).unwrap();
+        fs::write(folder.join("index.js"), "").unwrap();
+        assert!(plugins.library().version("kanban", "1.2.0").is_none());
+        plugins.reload();
+        let after = plugins.library();
+        assert!(
+            after
+                .version("kanban", "1.2.0")
+                .is_some_and(|one| one.serving)
+        );
+        assert!(after.version("progress", "1.0.0").is_some());
+        // A request that took the library before the reload answers from it to the end.
+        assert!(before.version("kanban", "1.2.0").is_none());
+        assert!(before.version("progress", "1.0.0").is_some());
+    }
+
+    #[test]
     fn a_valid_manifest_gives_its_entry_addresses() {
         let (plugin, version) =
             checked(serde_json::json!({ "css": "style.css", "extra": 1 })).unwrap();
@@ -525,6 +913,20 @@ mod tests {
     }
 
     #[test]
+    fn the_description_is_optional_and_in_both_languages() {
+        let description = |changes| checked(changes).unwrap().0.description;
+        assert!(description(serde_json::json!({})).is_none());
+        let both = serde_json::json!({ "en": "Draws a board", "fr": "Dessine un tableau" });
+        let read = description(serde_json::json!({ "description": both })).unwrap();
+        assert_eq!((read.en.as_str(), read.fr.as_str()), ("Draws a board", "Dessine un tableau"));
+        // Step U6 wrote one English string: it still loads, shown in both languages.
+        let read = description(serde_json::json!({ "description": "Draws a board" })).unwrap();
+        assert_eq!((read.en.as_str(), read.fr.as_str()), ("Draws a board", "Draws a board"));
+        let long = serde_json::json!({ "en": "x".repeat(300), "fr": "x" });
+        assert!(description(serde_json::json!({ "description": long })).is_some());
+    }
+
+    #[test]
     fn each_rule_of_the_manifest_is_checked() {
         let broken = [
             serde_json::json!({ "id": "Kanban" }),
@@ -538,6 +940,11 @@ mod tests {
             serde_json::json!({ "name": { "en": "  ", "fr": "Tableau" } }),
             serde_json::json!({ "name": { "en": "x".repeat(61), "fr": "Tableau" } }),
             serde_json::json!({ "name": { "en": "Board" } }),
+            serde_json::json!({ "description": { "en": " ", "fr": "Tableau" } }),
+            serde_json::json!({ "description": { "en": "Board", "fr": "x".repeat(301) } }),
+            serde_json::json!({ "description": { "en": "Board" } }),
+            serde_json::json!({ "description": "" }),
+            serde_json::json!({ "description": 3 }),
             serde_json::json!({ "js": "missing.js" }),
             serde_json::json!({ "js": "style.css" }),
             serde_json::json!({ "js": "../index.js" }),
@@ -612,5 +1019,262 @@ mod tests {
             content_type("x.mjs"),
             Some("text/javascript; charset=utf-8")
         );
+    }
+
+    /// A zip of `entries`, each a name, its bytes and its unix mode.
+    async fn zip_of(entries: &[(&str, &[u8], u16)]) -> Vec<u8> {
+        let mut writer = async_zip::base::write::ZipFileWriter::new(Vec::new());
+        for (name, bytes, mode) in entries {
+            let entry =
+                async_zip::ZipEntryBuilder::new((*name).into(), async_zip::Compression::Deflate)
+                    .unix_permissions(*mode);
+            writer.write_entry_whole(entry, bytes).await.unwrap();
+        }
+        writer.close().await.unwrap()
+    }
+
+    fn kanban(version: &str, family: &str) -> Vec<u8> {
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&manifest(serde_json::json!({ "version": version }))).unwrap();
+        if family == "user" {
+            manifest["family"] = "user".into();
+            manifest.as_object_mut().unwrap().remove("kinds");
+        }
+        manifest.to_string().into_bytes()
+    }
+
+    /// A data folder whose `plugins/` holds `kanban` 1.0.0, a content plugin.
+    fn data_folder() -> tempfile::TempDir {
+        let data = tempfile::TempDir::new().unwrap();
+        let folder = data.path().join("plugins/kanban/1.0.0");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("plugin.json"), kanban("1.0.0", "content")).unwrap();
+        fs::write(folder.join("index.js"), "").unwrap();
+        data
+    }
+
+    /// Every path under `dir`, with the bytes of each file.
+    fn tree(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        let mut found = Vec::new();
+        let mut stack = vec![dir.to_owned()];
+        while let Some(next) = stack.pop() {
+            for entry in fs::read_dir(&next).unwrap().flatten() {
+                let path = entry.path();
+                let relative = path.strip_prefix(dir).unwrap().to_owned();
+                if path.is_dir() {
+                    stack.push(path);
+                    found.push((relative, None));
+                } else {
+                    found.push((relative, Some(fs::read(&path).unwrap())));
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    async fn upload(data: &Path, zip: &[u8]) -> Result<Plugin, ApiError> {
+        let path = data.join("upload.zip");
+        fs::write(&path, zip).unwrap();
+        let file = tokio::fs::File::open(&path).await.unwrap();
+        fs::remove_file(&path).unwrap();
+        let library = Library::load::<BuiltinPlugins>(&data.join("plugins"));
+        install(file, data, &library).await
+    }
+
+    #[tokio::test]
+    async fn each_refused_archive_writes_nothing() {
+        let js: &[u8] = b"";
+        let file = 0o100_644;
+        let good = kanban("1.2.0", "content");
+        let progress = br#"{"id":"progress","version":"1.0.0","family":"content","api":1,
+            "name":{"en":"P","fr":"P"},"js":"index.js","kinds":["p"]}"#;
+        let mut many: Vec<(String, &[u8], u16)> =
+            (0..500).map(|n| (format!("f{n}.js"), js, file)).collect();
+        many.push(("plugin.json".into(), &good, file));
+        let many: Vec<_> = many.iter().map(|(n, b, m)| (n.as_str(), *b, *m)).collect();
+        let cases: Vec<(&str, Vec<u8>, &str)> = vec![
+            ("not a zip", b"not a zip".to_vec(), "invalid"),
+            (
+                "no manifest",
+                zip_of(&[("index.js", js, file)]).await,
+                "layout",
+            ),
+            (
+                "two top folders",
+                zip_of(&[("a/plugin.json", &good, file), ("b/index.js", js, file)]).await,
+                "layout",
+            ),
+            (
+                "a link",
+                zip_of(&[
+                    ("plugin.json", &good, file),
+                    ("index.js", b"/etc/passwd", 0o120_777),
+                ])
+                .await,
+                "link",
+            ),
+            (
+                "an absolute name",
+                zip_of(&[("plugin.json", &good, file), ("/index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "a .. segment",
+                zip_of(&[("plugin.json", &good, file), ("a/../../index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "a . segment",
+                zip_of(&[("plugin.json", &good, file), ("./index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "an empty segment",
+                zip_of(&[("plugin.json", &good, file), ("a//index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "a backslash",
+                zip_of(&[("plugin.json", &good, file), ("a\\index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "a NUL byte",
+                zip_of(&[("plugin.json", &good, file), ("a\0.js", js, file)]).await,
+                "name",
+            ),
+            ("too many entries", zip_of(&many).await, "too_many_entries"),
+            (
+                "a broken manifest",
+                zip_of(&[
+                    ("plugin.json", &kanban("1.2", "content"), file),
+                    ("index.js", js, file),
+                ])
+                .await,
+                "manifest",
+            ),
+            (
+                "a missing entry file",
+                zip_of(&[("plugin.json", &good, file)]).await,
+                "manifest",
+            ),
+            (
+                "an installed version",
+                zip_of(&[
+                    ("plugin.json", &kanban("1.0.0", "content"), file),
+                    ("index.js", js, file),
+                ])
+                .await,
+                "installed",
+            ),
+            (
+                "a built-in version",
+                zip_of(&[("plugin.json", progress, file), ("index.js", js, file)]).await,
+                "builtin",
+            ),
+            (
+                "another family",
+                zip_of(&[
+                    ("plugin.json", &kanban("2.0.0", "user"), file),
+                    ("index.js", js, file),
+                ])
+                .await,
+                "family",
+            ),
+        ];
+        for (case, zip, problem) in cases {
+            let data = data_folder();
+            let before = tree(data.path());
+            let error = upload(data.path(), &zip).await.unwrap_err();
+            assert_eq!(error.field("file"), Some(problem), "{case}");
+            assert_eq!(tree(data.path()), before, "{case} wrote something");
+        }
+    }
+
+    /// The unpacked bytes are counted as they are read: headers that understate them change nothing.
+    #[tokio::test]
+    async fn the_unpacked_size_is_counted_while_reading() {
+        let big = vec![0; 50 * 1024 * 1024 + 1];
+        let mut zip = zip_of(&[
+            ("plugin.json", &kanban("1.2.0", "content"), 0o100_644),
+            ("index.js", &big, 0o100_644),
+        ])
+        .await;
+        // The uncompressed size of each central directory record, 24 bytes into it.
+        let records: Vec<usize> = zip
+            .windows(4)
+            .enumerate()
+            .filter(|(_, window)| *window == [0x50, 0x4b, 0x01, 0x02])
+            .map(|(at, _)| at)
+            .collect();
+        for at in records {
+            zip[at + 24..at + 28].copy_from_slice(&1u32.to_le_bytes());
+        }
+        let data = data_folder();
+        let before = tree(data.path());
+        let error = upload(data.path(), &zip).await.unwrap_err();
+        assert_eq!(error.field("file"), Some("too_large"));
+        assert_eq!(tree(data.path()), before);
+    }
+
+    #[tokio::test]
+    async fn a_valid_archive_gives_the_folder_a_copy_by_hand_would() {
+        let manifest = kanban("1.2.0", "content");
+        let file = 0o100_644;
+        let by_hand = data_folder();
+        let folder = by_hand.path().join("plugins/kanban/1.2.0");
+        fs::create_dir_all(folder.join("dir")).unwrap();
+        fs::write(folder.join("plugin.json"), &manifest).unwrap();
+        fs::write(folder.join("index.js"), "run()").unwrap();
+        fs::write(folder.join("dir/style.css"), "p{}").unwrap();
+        for top in ["", "kanban-main/"] {
+            let entries = [
+                (top.to_string(), &b""[..], 0o040_755),
+                (format!("{top}plugin.json"), &manifest[..], file),
+                (format!("{top}index.js"), b"run()", file),
+                (format!("{top}dir/style.css"), b"p{}", file),
+                (format!("{top}README.md"), b"# Kanban", file),
+                (format!("{top}LICENSE"), b"AGPL", file),
+            ];
+            let entries: Vec<_> = entries
+                .iter()
+                .filter(|(name, ..)| !name.is_empty())
+                .map(|(name, bytes, mode)| (name.as_str(), *bytes, *mode))
+                .collect();
+            let data = data_folder();
+            let plugin = upload(data.path(), &zip_of(&entries).await).await.unwrap();
+            assert_eq!(
+                (plugin.id.as_str(), plugin.version.as_str()),
+                ("kanban", "1.2.0")
+            );
+            assert_eq!(tree(data.path()), tree(by_hand.path()), "top {top:?}");
+            let library = Library::load::<BuiltinPlugins>(&data.path().join("plugins"));
+            assert!(
+                library
+                    .version("kanban", "1.2.0")
+                    .is_some_and(|one| one.serving)
+            );
+        }
+    }
+
+    #[test]
+    fn remove_takes_one_version_off_the_disk() {
+        let data = data_folder();
+        let plugins = data.path().join("plugins");
+        let library = |dir: &Path| Library::load::<BuiltinPlugins>(dir);
+        let error = remove(data.path(), &library(&plugins), "progress", "1.0.0").unwrap_err();
+        assert_eq!(error.field("version"), Some("builtin"));
+        let error = remove(data.path(), &library(&plugins), "kanban", "9.9.9").unwrap_err();
+        assert_eq!(error.code(), ErrorCode::NotFound);
+        let second = plugins.join("kanban/1.1.0");
+        fs::create_dir_all(&second).unwrap();
+        fs::write(second.join("plugin.json"), kanban("1.1.0", "content")).unwrap();
+        fs::write(second.join("index.js"), "").unwrap();
+        remove(data.path(), &library(&plugins), "kanban", "1.1.0").unwrap();
+        assert!(!second.exists() && plugins.join("kanban/1.0.0").is_dir());
+        remove(data.path(), &library(&plugins), "kanban", "1.0.0").unwrap();
+        // Nothing is left of it, not even its id folder or a scratch folder.
+        assert_eq!(tree(data.path()), [(PathBuf::from("plugins"), None)]);
     }
 }

@@ -46,6 +46,7 @@ A new `CADOCS_PUBLIC_URL` on the same data logs everyone out, as browsers keep c
 | --- | --- | --- |
 | `CADOCS_SESSION_DAYS` | `30` | Session lifetime, 1 to 3650, extended by use |
 | `CADOCS_WORKSPACE_CREATION` | `all` | Who creates workspaces: `all`, any user, or `admins`, instance admins only (ADR 0024). Each workspace has its own `CADOCS_WORKSPACE_QUOTA_MB`, so with `all` a user's storage grows with the workspaces they create |
+| `CADOCS_PLUGIN_UPLOAD` | unset | `true` lets the instance admin install and remove plugin versions from the admin screen, with their password, and with no restart (ADR 0036). Unset, empty or `false`, those routes answer `404` and plugins are installed on the server only. **Warning:** a plugin's JavaScript runs on the instance's origin with each user's session, so with this on, whoever holds an instance admin's password can take over every account that loads it. Turn it on only if you trust every instance admin as you trust someone with a shell on the server. Uploads also need `plugins/` writable by the server, on the filesystem of the data folder |
 | `CADOCS_MAX_UPLOAD_MB` | `25` | Largest attachment, 1 to 1048576 |
 | `CADOCS_WORKSPACE_QUOTA_MB` | `0` | Attachment storage per workspace, `0` for no limit, at most 1048576 |
 | `CADOCS_MAX_IMPORT_MB` | `100` | Largest import body, and the most a zip may unpack to, one page or many with their attachments, 1 to 1048576. Written to `data/tmp` as it arrives |
@@ -150,7 +151,7 @@ data/
 ├── cadocs.lock      exclusive lock, held while serving
 ├── cadocs.db        with -wal and -shm while running; the WAL is cut back to 64 MiB after a checkpoint
 ├── files/           attachments, by opaque id, under two folders named from its last four digits (empty with S3)
-├── plugins/         optional, the plugin library: <id>/<version>/, read at startup (PLUGINS.md)
+├── plugins/         optional, the plugin library: <id>/<version>/, read at startup and after an upload (PLUGINS.md)
 └── tmp/             uploads and exports in progress, emptied at startup
 ```
 
@@ -274,7 +275,7 @@ WantedBy=multi-user.target
 
 - **Memory:** cadocs is meant for 10 to 30 MB idle and under 100 MB with a few dozen active users. A container limit of 256 MB leaves room for login peaks: a password hash takes 19 MB while it runs, and one runs at a time.
 - **CPU:** one core is enough for a team. The measures ran each server on one core of a desktop machine, where opening a page took under 10 ms at p95 and a search over 10,000 pages under 20 ms ([MVP results](https://github.com/MathieuMarthy/cadocs/blob/main/docs/ARCHITECTURE.md#mvp-results)). A slower core, such as a Raspberry Pi's, was not measured.
-- **Disk:** the database grows with pages, their revisions and the search index, and attachments are files beside it, or in S3. Keep room in `data/tmp` for uploads and imports in progress, and as much again as the data folder wherever backups go: a backup copies the database and `files/`.
+- **Disk:** the database grows with pages, their revisions and the search index, and attachments are files beside it, or in S3. Keep room in `data/tmp` for uploads and imports in progress, and as much again as the data folder wherever backups go: a backup copies the database, `files/` and `plugins/`.
 
 ## S3
 
@@ -347,17 +348,18 @@ With `CADOCS_S3_DOWNLOADS=redirect`, `img-src` also lists the origin of `CADOCS_
 
 ## Backup and restore
 
-A backup is a folder with `cadocs.db`, from `VACUUM INTO`, and a copy of `files/`. With S3, the backup holds the database only, and the files are backed up on the S3 side: bucket versioning, replication or a mirror. Restoring an older database beside a newer bucket leaves orphans, which the cleanup removes.
+A backup is a folder with `cadocs.db`, from `VACUUM INTO`, a copy of `files/`, and a copy of `plugins/`, the plugins installed by hand or from the admin screen (ADR 0036). With S3, the backup holds the database and `plugins/` only, and the files are backed up on the S3 side: bucket versioning, replication or a mirror. Restoring an older database beside a newer bucket leaves orphans, which the cleanup removes.
 
 `cadocs backup <dir>` runs beside a live server, or a stopped one, and creates `<dir>` if needed. It refuses a folder inside the data folder, or one that holds it.
 
 1. It copies the files, then the database, then the files again. A file the database points to was there for the first pass or is new for the second, and a file newer than the database is at worst an orphan, which the cleanup job removes. Only a file uploaded between the first pass and the database copy, then dropped as an orphan before the second pass reaches it, can be missing from a backup whose database points to it.
 2. Each copy goes to a `.partial` file, then takes its name, so a run cut short leaves the previous `cadocs.db` whole.
 3. Running it again into the same folder replaces `cadocs.db` and copies only the files the folder lacks, as an attachment never changes once stored. It never deletes a file from the backup folder, so files deleted since the last run stay there, and a restore brings them back as orphans that the cleanup removes. Start a new folder, for example one per day, to keep several backups and to let old files go.
+4. `plugins/` is copied whole after the database, to `plugins.partial`, which then replaces the backup's `plugins/`, so a plugin version removed since the last run does not come back with a restore.
 
 `VACUUM INTO` reads one snapshot and rewrites the database without its free pages, so the copy is often smaller than `cadocs.db`. It holds a read transaction while it runs, during which the WAL can grow past its usual size: the server keeps writing. The command prints the number of files it copied.
 
-`cadocs restore <dir>` runs on a stopped server: it takes the lock `serve` takes, and refuses a data folder that holds a database (`cadocs.db`, or a leftover `-wal` or `-shm`). A folder with no database counts as empty, so a restore cut short can simply be run again. It checks the backup's database with `PRAGMA quick_check` and refuses one from a newer cadocs. An older one is fine: the next start migrates it. It copies the files, then moves the database in last. With S3 it copies the database only, whatever the backup folder holds.
+`cadocs restore <dir>` runs on a stopped server: it takes the lock `serve` takes, and refuses a data folder that holds a database (`cadocs.db`, or a leftover `-wal` or `-shm`). A folder with no database counts as empty, so a restore cut short can simply be run again. It checks the backup's database with `PRAGMA quick_check` and refuses one from a newer cadocs. An older one is fine: the next start migrates it. It copies the files and `plugins/`, then moves the database in last. With S3 it copies the database and `plugins/` only, whatever else the backup folder holds.
 
 With Docker, the backup folder is a second mount:
 

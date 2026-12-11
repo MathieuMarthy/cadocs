@@ -60,7 +60,7 @@ Under `preferences`:
 
 ## Plugins
 
-Under `plugins`, turn on with `use` the plugins whoever runs the server installed for you: themes, exports and buttons. A change applies the next time the app loads.
+Under `plugins`, turn on with `use` the plugins installed on this instance: themes, exports and buttons. A change applies the next time the app loads.
 
 ## Delete your account
 

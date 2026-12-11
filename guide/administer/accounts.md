@@ -42,7 +42,7 @@ The account goes, with its memberships, grants, sessions, passkeys and the invit
 
 ## Installed plugins
 
-Under `plugins`, the admin screen lists each plugin the server serves, with its id, version and family: `user` for those each person turns on in their account, `content` for those a workspace admin offers ([offer content plugins](./plugins)). `built-in` marks those that come with cadocs. Installing one is a task for whoever runs the server ([install plugins](../configure/plugins)): the screen only shows what serves.
+Under `plugins`, the admin screen lists each plugin the server serves, with its id, version and family: `user` for those each person turns on in their account, `content` for those a workspace admin offers ([offer content plugins](./plugins)). `built-in` marks those that come with cadocs. Below each plugin, every version installed shows, `built-in` for those that come with cadocs. Once whoever runs the server turns uploads on, you install and remove versions here ([install plugins from the admin screen](./install-plugins)). Until then, the screen says `this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.`, and installing one is a task for whoever runs the server ([install plugins](../configure/plugins)).
 
 ## Who can create workspaces
 

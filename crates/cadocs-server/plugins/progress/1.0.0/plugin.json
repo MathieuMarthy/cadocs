@@ -4,6 +4,10 @@
   "family": "content",
   "api": 1,
   "name": { "en": "progress bar", "fr": "barre d'avancement" },
+  "description": {
+    "en": "A progress bar block, 0 to 100 %. Once the workspace offers it, type /progress in a page and drag the bar",
+    "fr": "Un bloc barre d'avancement, de 0 à 100 %. Une fois que l'espace de travail le propose, tapez /barre dans une page et faites glisser la barre"
+  },
   "js": "index.js",
   "css": "style.css",
   "kinds": ["bar"],

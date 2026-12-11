@@ -13,13 +13,18 @@ A content plugin's blocks show for every reader of a workspace that offers it, w
 
 ## Installing
 
-Put each version in `data/plugins/<id>/<version>/`, with its `plugin.json` and its files, then restart the server: it reads the library at startup only. Its log names each plugin and version that serves, and each folder it skipped with the rule it broke. The instance admin screen lists what serves.
+Each version lives in `data/plugins/<id>/<version>/`, with its `plugin.json` and its files. It gets there one of two ways:
 
-- **Upgrade:** add the new version's folder beside the old one and restart. The highest version serves. A version folder never changes once installed, since browsers cache its files for a year: a fix is a new version. Keep the old folder until open tabs have reloaded.
-- **Remove:** delete the folder and restart. Blocks of a removed content plugin show their `text`, and come back as they were if it returns. People's choices are kept by `id`.
-- **Override a built-in plugin:** install a higher version of its `id`. A folder with the version of a built-in plugin is skipped.
+- **On the server:** copy the folder there, then restart the server. A folder added or deleted by hand is read at startup only. The log names each plugin and version that serves, and each folder it skipped with the rule it broke.
+- **From the admin screen,** once the operator sets `CADOCS_PLUGIN_UPLOAD=true` ([OPERATIONS.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/OPERATIONS.md#content), ADR 0036): the instance admin drops or picks the zip of one version under `plugins`, then confirms with their password. It serves on the next page loads, with no restart. The zip holds `plugin.json` at its root or in one top folder that holds everything, at most 10 MiB, 500 entries and 50 MiB unpacked, with no link. Files with an extension the server does not serve, such as a `README.md`, are left out. The startup rules apply, and a version already installed or a built-in one is refused. A refusal writes nothing and names the rule it broke.
 
-With Docker, the folder is `/data/plugins/`, inside the data volume.
+The instance admin screen lists what serves, with every version installed.
+
+- **Upgrade:** install the new version beside the old one. The highest version serves. A version folder never changes once installed, since browsers cache its files for a year: a fix is a new version. Keep the old one until open tabs have reloaded.
+- **Remove:** `remove` beside the version on the admin screen, or delete the folder and restart. The version below it serves again, if there is one. Blocks of a removed content plugin show their `text`, and come back as they were if it returns. People's choices are kept by `id`.
+- **Override a built-in plugin:** install a higher version of its `id`. A folder with the version of a built-in plugin is skipped, and its zip refused. A built-in version cannot be removed.
+
+With Docker, the folder is `/data/plugins/`, inside the data volume. Uploads need it writable by the server: a read-only mount over it makes each install fail with `cannot write into /data/plugins/<id>`.
 
 ## Built-in plugins
 
@@ -33,6 +38,10 @@ The binary carries three, in `crates/cadocs-server/plugins/`. Each is also an ex
 
 The `progress` plugin is also the fixture of the end-to-end walk through the screens (`web/e2e/plugins.spec.ts`), so a change to it is tested.
 
+## Official plugins
+
+Plugins the project maintains without building them in live in `plugins/<id>/<version>/` at the repository root, the current version of each only (ADR 0036). The guide's build (`guide/scripts/catalogue.ts`) zips each into `guide/public/plugins/<id>-<version>.zip` and lists them on its [plugin catalogue](https://mathieumarthy.github.io/cadocs/configure/catalogue), beside the built-in ones. `every_official_plugin_version_loads` in `crates/cadocs-server/tests/plugins.rs` fails if the library skips any of them. A new version replaces the old folder, and the published catalogue, built from the latest release tag, offers that release's versions only.
+
 ## Writing a plugin
 
 ### The manifest
@@ -44,6 +53,10 @@ The `progress` plugin is also the fixture of the end-to-end walk through the scr
   "family": "content",
   "api": 1,
   "name": { "en": "progress bar", "fr": "barre d'avancement" },
+  "description": {
+    "en": "A progress bar block, 0 to 100 %. Once the workspace offers it, type /progress in a page and drag the bar",
+    "fr": "Un bloc barre d'avancement, de 0 à 100 %. Une fois que l'espace de travail le propose, tapez /barre dans une page et faites glisser la barre"
+  },
   "js": "index.js",
   "css": "style.css",
   "kinds": ["bar"],
@@ -51,7 +64,7 @@ The `progress` plugin is also the fixture of the end-to-end walk through the scr
 }
 ```
 
-`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
+`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. `description`, optional, says in a sentence or two what the plugin does and how to use it (where its action is, its shortcut), in English and French: each is 1 to 300 characters once trimmed, as a name is 1 to 60, or the version is skipped. The screens that list plugins show it under the name, in the user's language, and the guide's catalogue shows the English one. A manifest of step U6, whose `description` is one string, still loads: the string serves both languages. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
 
 Files are served under `/plugins/<id>/<version>/` to logged-in users, with these extensions only: `.js`, `.mjs`, `.css`, `.json`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff2`. A module imports its siblings by relative path. Nothing loads from another origin: the content security policy is `'self'`.
 
@@ -85,6 +98,7 @@ export default function (cadocs) {
 ```
 
 - `export({ label, extension, run })` and `button({ label, run })` add an entry to the page menu. `run(page)` gets `{ id, title, doc }`, where `doc` is the ProseMirror JSON of the page in the tab. An export returns a string or a `Blob`, saved as `<title>.<extension>`.
+- `status({ render })` adds a short text to the top bar of the open page, beside the sync status. `render(page)` gets the same `page` as `run` and returns a string, or nothing to show nothing, shown as plain text, never HTML. The app calls it when the page opens, when its title changes and, at most every 300 ms, when its document changes, here or in another tab. Texts keep the load order. A `render` that throws, or returns something other than a string, shows nothing and is logged once. `status` came in 0.3.3 within API `1`: on an older release the call throws and the plugin adds nothing, so a plugin that must also run there checks `if (cadocs.status)` first.
 - `shortcut({ keys, label, run })` binds a key press such as `Mod-Shift-k` while a page is open, and lists it with the editor's shortcuts. A press the app or an earlier plugin holds is refused with a console warning. Plugins load in `id` order, user plugins first.
 - `block(...)`, below, is for content plugins.
 

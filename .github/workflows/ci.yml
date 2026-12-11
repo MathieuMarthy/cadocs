@@ -158,7 +158,7 @@ jobs:
           changed=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             git diff --name-only 'HEAD^1' HEAD \
-              | grep -qE '^(guide/|docs/|web/src/tokens\.css$|\.github/workflows/(ci|guide)\.yml$)' \
+              | grep -qE '^(guide/|docs/|plugins/|crates/cadocs-server/plugins/|web/src/tokens\.css$|web/e2e/zip\.ts$|\.github/workflows/(ci|guide)\.yml$)' \
               || changed=false
           fi
           echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"

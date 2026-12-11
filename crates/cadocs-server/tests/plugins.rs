@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use common::{Api, Login, start_in};
+use common::{Api, Login, PASSWORD, Reply, start_in, start_in_tuned};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -31,6 +31,7 @@ fn theme(id: &str, version: &str) -> Value {
         "family": "user",
         "api": 1,
         "name": { "en": "Dark", "fr": "Sombre" },
+        "description": { "en": "Dark tones", "fr": "Tons sombres" },
         "css": "theme.css",
         "enabled_by_default": true,
     })
@@ -103,24 +104,30 @@ async fn the_admin_list_shows_the_serving_version_of_each_valid_plugin() {
     assert_eq!(reply.status, 200, "{reply:?}");
     assert_eq!(
         reply.body,
-        json!({ "plugins": [
+        json!({ "upload": false, "plugins": [
             {
                 "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
-                "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
+                "name": { "en": "Dark", "fr": "Sombre" }, "description": { "en": "Dark tones", "fr": "Tons sombres" }, "kinds": [],
                 "enabled_by_default": true, "builtin": false,
                 "js": null, "css": "/plugins/dark/1.10.0/theme.css",
+                "versions": [
+                    { "version": "1.10.0", "builtin": false },
+                    { "version": "1.9.0", "builtin": false },
+                ],
             },
             {
                 "id": "hello", "version": "1.0.0", "family": "content", "api": 1,
-                "name": { "en": "Hello", "fr": "Bonjour" }, "kinds": ["greeting"],
+                "name": { "en": "Hello", "fr": "Bonjour" }, "description": null, "kinds": ["greeting"],
                 "enabled_by_default": false, "builtin": true,
                 "js": "/plugins/hello/1.0.0/index.js", "css": null,
+                "versions": [{ "version": "1.0.0", "builtin": true }],
             },
             {
                 "id": "night", "version": "1.0.0", "family": "user", "api": 1,
-                "name": { "en": "Night", "fr": "Nuit" }, "kinds": [],
+                "name": { "en": "Night", "fr": "Nuit" }, "description": null, "kinds": [],
                 "enabled_by_default": false, "builtin": true,
                 "js": null, "css": "/plugins/night/1.0.0/theme.css",
+                "versions": [{ "version": "1.0.0", "builtin": true }],
             },
         ]})
     );
@@ -240,7 +247,7 @@ async fn each_user_enables_their_user_plugins_from_the_defaults() {
         reply.body["plugins"][0],
         json!({
             "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
-            "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
+            "name": { "en": "Dark", "fr": "Sombre" }, "description": { "en": "Dark tones", "fr": "Tons sombres" }, "kinds": [],
             "enabled_by_default": true, "builtin": false,
             "js": null, "css": "/plugins/dark/1.10.0/theme.css", "enabled": true,
         })
@@ -343,7 +350,7 @@ async fn a_workspace_offers_content_plugins_that_each_member_enables() {
         reply.body["plugins"][0],
         json!({
             "id": "chart", "version": "2.0.0", "family": "content", "api": 1,
-            "name": { "en": "Chart", "fr": "Graphique" }, "kinds": ["chart", "graph"],
+            "name": { "en": "Chart", "fr": "Graphique" }, "description": null, "kinds": ["chart", "graph"],
             "enabled_by_default": true, "builtin": false,
             "js": "/plugins/chart/2.0.0/index.js", "css": null,
             "offered": false, "enabled": true,
@@ -429,4 +436,246 @@ async fn a_workspace_offers_content_plugins_that_each_member_enables() {
 
     let reply = api.raw("GET", &list, &[], b"").await;
     assert_eq!((reply.status, reply.code()), (401, "unauthenticated"));
+}
+
+/// A zip of one plugin version, its files at the root.
+async fn plugin_zip(manifest: Value, files: &[(&str, &str)]) -> Vec<u8> {
+    use async_zip::{Compression, ZipEntryBuilder};
+    let mut writer = async_zip::base::write::ZipFileWriter::new(Vec::new());
+    let manifest = manifest.to_string();
+    let entries = [("plugin.json", manifest.as_str())]
+        .into_iter()
+        .chain(files.iter().copied());
+    for (name, text) in entries {
+        let entry = ZipEntryBuilder::new(name.into(), Compression::Deflate);
+        writer
+            .write_entry_whole(entry, text.as_bytes())
+            .await
+            .unwrap();
+    }
+    writer.close().await.unwrap()
+}
+
+const UPLOAD_ON: [(&str, &str); 1] = [("CADOCS_PLUGIN_UPLOAD", "true")];
+
+/// `library()` with uploads on.
+async fn uploads() -> (Api, Login) {
+    let dir = TempDir::new().unwrap();
+    install(
+        dir.path(),
+        "dark",
+        "1.9.0",
+        theme("dark", "1.9.0"),
+        &[("theme.css", "old")],
+    );
+    let api = start_in_tuned(dir, &UPLOAD_ON).await;
+    let reply = api.setup().await;
+    assert_eq!(reply.status, 201, "{reply:?}");
+    let login = Login::from(&reply);
+    (api, login)
+}
+
+/// The admin's headers with the password, as the screen sends an upload.
+fn with_password<'a>(login: &'a Login, password: &'a str) -> Vec<(&'a str, &'a str)> {
+    let mut headers = login.headers().to_vec();
+    headers.push(("content-type", "application/zip"));
+    headers.push(("x-current-password", password));
+    headers
+}
+
+fn versions(reply: &Reply, id: &str) -> Value {
+    let plugins = reply.body["plugins"].as_array().unwrap();
+    let found = plugins.iter().find(|plugin| plugin["id"] == id);
+    found.map_or(Value::Null, |plugin| plugin["versions"].clone())
+}
+
+#[tokio::test]
+async fn an_upload_serves_at_once_and_a_removal_brings_back_the_version_below() {
+    let (api, admin) = uploads().await;
+    let cookie = [("cookie", admin.cookie.as_str())];
+    let list = api.get(&admin, "/admin/plugins").await;
+    assert_eq!(list.body["upload"], true, "{list:?}");
+    assert_eq!(
+        versions(&list, "dark"),
+        json!([{ "version": "1.9.0", "builtin": false }])
+    );
+
+    let zip = plugin_zip(
+        theme("dark", "2.0.0"),
+        &[("theme.css", "new"), ("README.md", "")],
+    )
+    .await;
+    let headers = with_password(&admin, PASSWORD);
+    let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+    assert_eq!(reply.status, 201, "{reply:?}");
+    assert_eq!(reply.body["id"], "dark");
+    assert_eq!(reply.body["version"], "2.0.0");
+    assert_eq!(reply.body["css"], "/plugins/dark/2.0.0/theme.css");
+    assert_eq!(reply.header("cache-control"), Some("no-store"));
+    let file = api
+        .outside("GET", "/plugins/dark/2.0.0/theme.css", &cookie)
+        .await;
+    assert_eq!(
+        (file.status, file.bytes.as_slice()),
+        (200, b"new".as_slice())
+    );
+    assert!(!api.dir().join("plugins/dark/2.0.0/README.md").exists());
+    let list = api.get(&admin, "/admin/plugins").await;
+    assert_eq!(
+        versions(&list, "dark"),
+        json!([
+            { "version": "2.0.0", "builtin": false },
+            { "version": "1.9.0", "builtin": false },
+        ])
+    );
+    // The built-in plugins list their one version.
+    assert_eq!(
+        versions(&list, "hello"),
+        json!([{ "version": "1.0.0", "builtin": true }])
+    );
+
+    // Removing asks for the password too.
+    let path = "/admin/plugins/dark/2.0.0";
+    let reply = api.send("DELETE", path, &admin.headers(), json!({})).await;
+    assert_eq!(
+        (reply.status, &reply.body["error"]["fields"]),
+        (400, &json!({ "current_password": "required" }))
+    );
+    let body = json!({ "current_password": PASSWORD });
+    let reply = api
+        .send("DELETE", path, &admin.headers(), body.clone())
+        .await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+    assert!(!api.dir().join("plugins/dark/2.0.0").exists());
+    let list = api.get(&admin, "/admin/plugins").await;
+    assert_eq!(
+        versions(&list, "dark"),
+        json!([{ "version": "1.9.0", "builtin": false }])
+    );
+    let reply = api
+        .send("DELETE", path, &admin.headers(), body.clone())
+        .await;
+    assert_eq!((reply.status, reply.code()), (404, "not_found"));
+
+    // A built-in version stays.
+    let path = "/admin/plugins/hello/1.0.0";
+    let reply = api.send("DELETE", path, &admin.headers(), body).await;
+    assert_eq!(
+        (reply.status, &reply.body["error"]["fields"]),
+        (400, &json!({ "version": "builtin" }))
+    );
+}
+
+#[tokio::test]
+async fn an_upload_needs_the_password_and_names_the_rule_it_breaks() {
+    let (api, admin) = uploads().await;
+    let zip = plugin_zip(theme("dark", "2.0.0"), &[("theme.css", "")]).await;
+
+    let mut headers = admin.headers().to_vec();
+    headers.push(("content-type", "application/zip"));
+    let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+    assert_eq!(
+        (reply.status, &reply.body["error"]["fields"]),
+        (400, &json!({ "current_password": "required" }))
+    );
+    // Percent-encoded, so a password that is not ASCII fits a header.
+    for wrong in ["wrong", "%C3%A9t%C3%A9", "%FF"] {
+        let headers = with_password(&admin, wrong);
+        let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+        assert_eq!(
+            (reply.status, &reply.body["error"]["fields"]),
+            (400, &json!({ "current_password": "wrong" })),
+            "{wrong}"
+        );
+    }
+    assert!(!api.dir().join("plugins/dark/2.0.0").exists());
+
+    // A version a built-in plugin has.
+    let zip = plugin_zip(theme("hello", "1.0.0"), &[("theme.css", "")]).await;
+    let headers = with_password(&admin, "correct%20horse%20battery");
+    let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+    assert_eq!(
+        (reply.status, &reply.body["error"]["fields"]),
+        (400, &json!({ "file": "builtin" }))
+    );
+
+    // Over 10 MiB.
+    let big = vec![0u8; 10 * 1024 * 1024 + 1];
+    let reply = api.raw("POST", "/admin/plugins", &headers, &big).await;
+    assert_eq!(
+        (reply.status, reply.code()),
+        (413, "too_large"),
+        "{reply:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_account_with_no_password_uploads_from_a_fresh_session() {
+    let (api, admin) = uploads().await;
+    api.sql("UPDATE users SET password_hash = NULL").await;
+    let zip = plugin_zip(theme("dark", "2.0.0"), &[("theme.css", "")]).await;
+    let mut headers = admin.headers().to_vec();
+    headers.push(("content-type", "application/zip"));
+
+    api.sql("UPDATE sessions SET created_at = created_at - 11 * 60 * 1000")
+        .await;
+    let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+    assert_eq!(
+        (reply.status, &reply.body["error"]["fields"]),
+        (400, &json!({ "session": "too_old" }))
+    );
+    api.sql("UPDATE sessions SET created_at = created_at + 11 * 60 * 1000")
+        .await;
+    let reply = api.raw("POST", "/admin/plugins", &headers, &zip).await;
+    assert_eq!(reply.status, 201, "{reply:?}");
+    let reply = api
+        .send(
+            "DELETE",
+            "/admin/plugins/dark/2.0.0",
+            &admin.headers(),
+            json!({}),
+        )
+        .await;
+    assert_eq!(reply.status, 204, "{reply:?}");
+}
+
+#[tokio::test]
+async fn uploads_are_rate_limited() {
+    let (api, admin) = uploads().await;
+    let headers = with_password(&admin, "wrong");
+    let mut last = None;
+    for _ in 0..11 {
+        last = Some(api.raw("POST", "/admin/plugins", &headers, b"").await);
+    }
+    let last = last.unwrap();
+    assert_eq!(
+        (last.status, last.code()),
+        (429, "rate_limited"),
+        "{last:?}"
+    );
+}
+
+/// The official plugins of `plugins/` at the repository root, which the guide zips into its
+/// catalogue (ADR 0036): each version there loads beside the built-in ones, none is skipped.
+#[test]
+fn every_official_plugin_version_loads() {
+    use cadocs_server::plugins::{BuiltinPlugins, Library};
+
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let library = Library::load::<BuiltinPlugins>(&dir);
+    let mut folders = 0;
+    for id in fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap()) {
+        let id = id.file_name().into_string().unwrap();
+        for version in fs::read_dir(dir.join(&id)).unwrap() {
+            let version = version.unwrap().file_name().into_string().unwrap();
+            folders += 1;
+            assert!(
+                library
+                    .versions(&id)
+                    .any(|plugin| plugin.version == version && !plugin.builtin),
+                "plugins/{id}/{version} is skipped: its log line says why"
+            );
+        }
+    }
+    assert!(folders > 0, "plugins/ holds no version");
 }

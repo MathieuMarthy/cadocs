@@ -4,6 +4,8 @@ This page is for whoever runs the server. At its end, a plugin you got from its 
 
 A plugin is a folder with a `plugin.json` and its files: a theme, an entry in the page menu, a shortcut, or a kind of block. It runs in the browser only. Three come built in, and serve without any step here: a sepia theme, a plain text export and a progress bar block.
 
+To let the instance admin install plugins from the admin screen instead, with no shell and no restart, see [turn on plugin uploads](./uploads). The steps below work either way.
+
 You need the plugin's folder, named after its version, such as `1.1.0`, and the plugin's id, which is the `id` in its `plugin.json`.
 
 ## Steps
@@ -23,7 +25,7 @@ You need the plugin's folder, named after its version, such as `1.1.0`, and the 
          - ./plugins:/data/plugins:ro
    ```
 
-   then put the folder in `./plugins/sepia/1.1.0/`.
+   then put the folder in `./plugins/sepia/1.1.0/`. With uploads on, leave this mount out: the admin screen cannot write into a read-only folder. Install from the screen instead ([turn on plugin uploads](./uploads)).
 
 2. Restart cadocs. cadocs reads plugins at start only. The log names each plugin that serves, and where from:
 

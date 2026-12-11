@@ -2,7 +2,7 @@
 
 This page is for whoever runs the server. At its end, cadocs writes a backup every night into a folder of your choice, and you know how to bring a backup back.
 
-A backup holds the database and the attached files. With [files in S3](../configure/s3), it holds the database only: back up the bucket on the S3 side. A backup runs while cadocs serves, with no downtime. A restore needs cadocs stopped.
+A backup holds the database, the attached files and the installed plugins. With [files in S3](../configure/s3), it holds the database and the plugins only: back up the bucket on the S3 side. A backup runs while cadocs serves, with no downtime. A restore needs cadocs stopped.
 
 ## Back up with Docker Compose
 
@@ -29,7 +29,7 @@ A backup holds the database and the attached files. With [files in S3](../config
    docker compose exec cadocs cadocs backup /backup/$(date +%F)
    ```
 
-   cadocs prints where it wrote and how many files it copied, such as `backed up to /backup/2026-12-09: the database and 12 new files`. The folder holds `cadocs.db` and `files/`.
+   cadocs prints where it wrote and how many files it copied, such as `backed up to /backup/2026-12-09: the database and 12 new files`. The folder holds `cadocs.db` and `files/`, and `plugins/` once a plugin is installed.
 
 4. Run it every night. Add this line with `crontab -e`, with the path of your folder:
 

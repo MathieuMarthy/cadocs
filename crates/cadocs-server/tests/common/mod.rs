@@ -12,7 +12,7 @@ use cadocs_files::{FileStore, LocalFileStore};
 use cadocs_jobs::JobQueue;
 use cadocs_mail::{Outbox, SmtpMailer};
 use cadocs_server::config::Config;
-use cadocs_server::plugins::Library;
+use cadocs_server::plugins::Plugins;
 use cadocs_server::{AppState, serve, start_jobs};
 use cadocs_store::SqliteStore;
 use rust_embed::Embed;
@@ -171,11 +171,10 @@ async fn start_custom_in(
         config.attachments,
     );
     state.workspace_creation = config.workspace_creation;
+    state.plugin_upload = config.plugin_upload;
     state.registration = config.registration;
     state.oidc = config.oidc.into();
-    state.plugins = Arc::new(Library::load::<BuiltinFixtures>(
-        &dir.path().join("plugins"),
-    ));
+    state.plugins = Arc::new(Plugins::load::<BuiltinFixtures>(dir.path().join("plugins")));
     // As `main` does it, without the check of the relay at start.
     if let Some(smtp) = config.mail {
         state.mail = Some(Outbox::start(Arc::new(SmtpMailer::new(smtp).unwrap())));
