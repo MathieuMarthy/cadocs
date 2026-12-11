@@ -21,7 +21,8 @@ For a workspace admin, from the first day to the rare tasks:
 For the instance admin:
 
 7. [Manage accounts](./accounts): instance admins, disabled accounts, reset links, deletion, and the installed plugins.
+8. [Install plugins from the admin screen](./install-plugins): a zip from the plugin catalogue or from its author, with no restart.
 
 For both:
 
-8. [Who can do what](./roles): every role, and how cadocs picks the one that applies.
+9. [Who can do what](./roles): every role, and how cadocs picks the one that applies.

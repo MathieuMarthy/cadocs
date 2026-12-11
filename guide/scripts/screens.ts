@@ -2,9 +2,10 @@
 // workspace seeded over the API, then each screen of `screens` in light and dark, written to
 // `public/screens/<name>-<theme>.png`. Run it after the release build, never beside an e2e run.
 
-import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import type { Page } from "@playwright/test";
 
@@ -53,7 +54,8 @@ t = \\frac{n}{r}
 \`\`\`
 `;
 
-const server = await TestServer.start();
+// Uploads on, for the admin's plugins screens.
+const server = await TestServer.start({ CADOCS_PLUGIN_UPLOAD: "true" });
 try {
   const { token, csrf, spaceId, workspaceId } = await server.session();
   await server.call("PATCH", `/workspaces/${workspaceId}`, { name: "Acme" });
@@ -102,6 +104,12 @@ try {
   if (!replied.ok) throw new Error(`reply: ${replied.status} ${await replied.text()}`);
   const { slug } = await server.call("GET", `/workspaces/${workspaceId}`);
   const { slug: spaceSlug } = await server.call("GET", `/spaces/${spaceId}`);
+  // The catalogue's word-count zip, as the guide's build makes it.
+  const guide = resolve(import.meta.dirname, "..");
+  execFileSync(process.execPath, [join(guide, "scripts/catalogue.ts")]);
+  const rows = JSON.parse(readFileSync(join(guide, ".vitepress/catalogue.json"), "utf8"));
+  const wordCount = join(guide, "public/plugins", rows.find((row: { id: string }) => row.id === "word-count").zip);
+
   /** Scrolls a section's heading to the top, so the screen shows that section. */
   const scrollTo = (page: Page, name: string) =>
     page.getByRole("heading", { name, exact: true }).evaluate((heading) => heading.scrollIntoView());
@@ -144,6 +152,25 @@ try {
     comments: async (page) => {
       await page.locator(".comments-toggle").click();
       await page.getByText("Yes, beside the database.").waitFor();
+    },
+    "plugin-install": async (page) => {
+      // The other theme's run installed it: take it back, so the prompt shows on the list before.
+      const { plugins } = await server.call("GET", "/admin/plugins");
+      if (plugins.some((plugin: { id: string }) => plugin.id === "word-count")) {
+        await server.call("DELETE", "/admin/plugins/word-count/1.0.0", { current_password: PASSWORD });
+      }
+      await page.goto(`${server.url}/admin`);
+      const section = page.getByRole("region", { name: "plugins" });
+      await section.getByLabel("pick a zip").setInputFiles(wordCount);
+      await section.getByLabel("current password").fill(PASSWORD);
+      await scrollTo(page, "plugins");
+    },
+    "plugin-versions": async (page) => {
+      const section = page.getByRole("region", { name: "plugins" });
+      await section.getByRole("button", { name: "install", exact: true }).click();
+      await section.getByLabel("current password").waitFor({ state: "hidden" });
+      await section.getByRole("button", { name: "remove word-count 1.0.0" }).waitFor();
+      await scrollTo(page, "plugins");
     },
   };
 

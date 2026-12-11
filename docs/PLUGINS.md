@@ -13,13 +13,18 @@ A content plugin's blocks show for every reader of a workspace that offers it, w
 
 ## Installing
 
-Put each version in `data/plugins/<id>/<version>/`, with its `plugin.json` and its files, then restart the server: it reads the library at startup only. Its log names each plugin and version that serves, and each folder it skipped with the rule it broke. The instance admin screen lists what serves.
+Each version lives in `data/plugins/<id>/<version>/`, with its `plugin.json` and its files. It gets there one of two ways:
 
-- **Upgrade:** add the new version's folder beside the old one and restart. The highest version serves. A version folder never changes once installed, since browsers cache its files for a year: a fix is a new version. Keep the old folder until open tabs have reloaded.
-- **Remove:** delete the folder and restart. Blocks of a removed content plugin show their `text`, and come back as they were if it returns. People's choices are kept by `id`.
-- **Override a built-in plugin:** install a higher version of its `id`. A folder with the version of a built-in plugin is skipped.
+- **On the server:** copy the folder there, then restart the server. A folder added or deleted by hand is read at startup only. The log names each plugin and version that serves, and each folder it skipped with the rule it broke.
+- **From the admin screen,** once the operator sets `CADOCS_PLUGIN_UPLOAD=true` ([OPERATIONS.md](https://github.com/MathieuMarthy/cadocs/blob/main/docs/OPERATIONS.md#content), ADR 0036): the instance admin drops or picks the zip of one version under `plugins`, then confirms with their password. It serves on the next page loads, with no restart. The zip holds `plugin.json` at its root or in one top folder that holds everything, at most 10 MiB, 500 entries and 50 MiB unpacked, with no link. Files with an extension the server does not serve, such as a `README.md`, are left out. The startup rules apply, and a version already installed or a built-in one is refused. A refusal writes nothing and names the rule it broke.
 
-With Docker, the folder is `/data/plugins/`, inside the data volume.
+The instance admin screen lists what serves, with every version installed.
+
+- **Upgrade:** install the new version beside the old one. The highest version serves. A version folder never changes once installed, since browsers cache its files for a year: a fix is a new version. Keep the old one until open tabs have reloaded.
+- **Remove:** `remove` beside the version on the admin screen, or delete the folder and restart. The version below it serves again, if there is one. Blocks of a removed content plugin show their `text`, and come back as they were if it returns. People's choices are kept by `id`.
+- **Override a built-in plugin:** install a higher version of its `id`. A folder with the version of a built-in plugin is skipped, and its zip refused. A built-in version cannot be removed.
+
+With Docker, the folder is `/data/plugins/`, inside the data volume. Uploads need it writable by the server: a read-only mount over it makes each install fail with `cannot write into /data/plugins/<id>`.
 
 ## Built-in plugins
 

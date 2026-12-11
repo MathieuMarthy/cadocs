@@ -40,5 +40,6 @@ Most instances need the first one, many the next three, few the rest.
 3. [Log in through a provider](./oidc): Keycloak, Authentik or another OpenID Connect provider.
 4. [Store files in S3](./s3): attachments in a bucket instead of the data folder.
 5. [Install plugins](./plugins): themes, page menu entries and blocks.
-6. [Plugin catalogue](./catalogue): the plugins the project maintains, ready to install.
-7. [All variables](./variables): every setting with its default, limits and timings included.
+6. [Turn on plugin uploads](./uploads): the instance admin installs plugins from the admin screen, with no restart.
+7. [Plugin catalogue](./catalogue): the plugins the project maintains, ready to install.
+8. [All variables](./variables): every setting with its default, limits and timings included.
