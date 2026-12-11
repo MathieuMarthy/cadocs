@@ -7,7 +7,7 @@
   import Shell from "../components/Shell.svelte";
   import { copy } from "../lib/actions";
   import { api, ApiError, installPlugin, type Page } from "../lib/api";
-  import { Form } from "../lib/form.svelte";
+  import { describe, Form } from "../lib/form.svelte";
   import { app, refreshSession } from "../lib/session.svelte";
   import { type Key, t } from "../lib/i18n";
   import { en } from "../lib/i18n/en";
@@ -106,7 +106,8 @@
         detail = error instanceof ApiError ? error.message : "";
         throw error;
       }
-    });
+      // A zip over the body limit is a `413`, whose server message speaks of imports.
+    }, (error) => (error instanceof ApiError && error.status === 413 ? t("plugins.zipTooLarge") : describe(error)));
     if (!done) return;
     if (pending === what) pending = null;
     await loadPlugins();

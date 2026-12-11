@@ -43,6 +43,6 @@ The prompt stays open and names what went wrong. Nothing is installed.
 - `a built-in plugin has this version`: install a higher version to replace a built-in plugin.
 - `plugin.json must be at the root of the zip, or in one folder that holds everything`: the zip holds more than one plugin version, or something beside its folder. Ask its author for the zip of one version.
 - `plugin.json breaks a rule:`, then the rule, such as `the plugin API 2 is not supported`: this version is not for this cadocs. Ask its author for a fixed one.
-- `the file is over the import limit`: the zip is over 10 MiB. Ask its author for a smaller one.
+- `the zip is over 10 MiB, the most a plugin may weigh`: ask its author for a smaller one.
 - `this is not a zip file`, `the zip holds a link`, `a name in the zip is refused`, `the zip holds more than 500 entries`, `the plugin unpacks to more than 50 MiB`, `its family differs from the installed versions of this plugin`: the zip breaks a rule of [packaging](../extend/write#package-it-as-a-zip). Send the message to its author.
 - `cannot write into /data/plugins/<id>:`, then `read-only file system` or `permission denied`: the server cannot write its plugins folder. Whoever runs it fixes that ([turn on plugin uploads](../configure/uploads#when-it-fails)).

@@ -626,6 +626,7 @@ export const fr: Catalogue = {
   "plugins.rule.manifest": "plugin.json enfreint une règle : {detail}",
   "plugins.rule.installed": "cette version est déjà installée",
   "plugins.rule.builtin": "un plugin intégré a cette version",
+  "plugins.zipTooLarge": "le zip dépasse 10 Mio, le maximum pour un plugin",
   "plugins.rule.family": "sa famille diffère de celle des versions installées de ce plugin",
 
   "news.title": "nouveautés de {version}",

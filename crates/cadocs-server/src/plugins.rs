@@ -495,9 +495,10 @@ fn valid_id(id: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-/// A relative path with no empty, `.` or `..` segment and no backslash.
+/// A relative path with no empty, `.` or `..` segment, no backslash and no NUL, which no file
+/// name can hold.
 fn safe_path(path: &str) -> bool {
-    !path.contains('\\')
+    !path.contains(['\\', '\0'])
         && path
             .split('/')
             .all(|segment| !matches!(segment, "" | "." | ".."))
@@ -575,7 +576,7 @@ pub async fn install(
             return Err(refused(
                 "name",
                 format!(
-                    "the entry {name:?} is absolute or holds an empty, . or .. segment or a backslash"
+                    "the entry {name:?} is absolute or holds an empty, . or .. segment, a backslash or a NUL"
                 ),
             ));
         }
@@ -1093,6 +1094,11 @@ mod tests {
             (
                 "a backslash",
                 zip_of(&[("plugin.json", &good, file), ("a\\index.js", js, file)]).await,
+                "name",
+            ),
+            (
+                "a NUL byte",
+                zip_of(&[("plugin.json", &good, file), ("a\0.js", js, file)]).await,
                 "name",
             ),
             ("too many entries", zip_of(&many).await, "too_many_entries"),

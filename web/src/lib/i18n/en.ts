@@ -597,6 +597,7 @@ export const en = {
   "plugins.rule.manifest": "plugin.json breaks a rule: {detail}",
   "plugins.rule.installed": "this version is already installed",
   "plugins.rule.builtin": "a built-in plugin has this version",
+  "plugins.zipTooLarge": "the zip is over 10 MiB, the most a plugin may weigh",
   "plugins.rule.family": "its family differs from the installed versions of this plugin",
 
   "news.title": "what's new in {version}",

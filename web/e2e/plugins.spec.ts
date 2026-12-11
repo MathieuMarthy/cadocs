@@ -591,6 +591,17 @@ uploads("a higher version uploaded from the admin screen serves without a restar
   await expect(editor(again)).not.toContainText("progress 1.1.0");
 });
 
+uploads("a zip over the limit is refused with the plugin's limit", async ({ page, server }) => {
+  await asOwner(page, server);
+  await page.goto(`${server.url}/admin`);
+  const installed = page.getByRole("region", { name: "plugins" });
+  const buffer = Buffer.alloc(10 * 1024 * 1024 + 1);
+  await installed.getByLabel("pick a zip").setInputFiles({ name: "big.zip", mimeType: "application/zip", buffer });
+  await installed.getByLabel("current password").fill(PASSWORD);
+  await installed.getByRole("button", { name: "install", exact: true }).click();
+  await expect(installed.getByRole("alert")).toHaveText("the zip is over 10 MiB, the most a plugin may weigh");
+});
+
 uploads("a zip of the guide's catalogue installs from the admin screen and runs", async ({ page, server }) => {
   // The guide's own script makes the zips its catalogue page serves (step U6).
   const guide = resolve(import.meta.dirname, "../../guide");

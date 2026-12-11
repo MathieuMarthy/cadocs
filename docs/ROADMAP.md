@@ -83,16 +83,18 @@ The stage comes before the rest of V2, with its own numbering: a session takes i
 - [x] Step U5: the screen. In the instance admin's `plugins`: a drop zone with a button to pick the file, the password prompt, each refusal shown with its rule, the versions of each plugin with `remove`, and, while the variable is unset, the sentence that names it. Brut components, catalogue entries in `en.ts` and `fr.ts`, release notes. Done when an end-to-end test uploads a higher version of `progress`, sees it serve in a new tab without a restart, removes it and sees the built-in one back.
 - [x] Step U6: official plugins and the catalogue. `plugins/` at the repository root, a server test that loads it as a library and fails on any skipped version, a guide script that zips each plugin into `guide/public/plugins/` and the data of a catalogue page (name, family, version, what it does, the zip), with the built-in plugins listed as included. Done when the guide builds the page and a zip it serves installs through the screen.
 - [x] Step U7: guide pages. Install plugins from the screen, with screenshots, turning uploads on (the variable, the Docker setup with a writable `plugins/`, the risk), packaging a plugin as a zip for its authors, and `PLUGINS.md#installing` updated for both ways. Done when a reviewer that did not write it installs a catalogue plugin by following the guide alone.
-- [ ] Step U8: exit review. Each exit criterion below checked, a security review of the archive handling and the routes, binary size and RSS thresholds.
+- [x] Step U8: exit review. Each exit criterion below checked, a security review of the archive handling and the routes, binary size and RSS thresholds.
 
 Exit criteria:
 
-- [ ] With the variable unset, no route installs or removes code, and the screen names the variable.
-- [ ] An archive that leaves its folder, holds a link, passes a limit, repeats an installed or built-in version, or changes a plugin's family is refused and writes nothing, each with its test.
-- [ ] An install serves new page loads without a restart, and removing the serving version brings back the one below it, with an end-to-end test.
-- [ ] Backup and restore carry the plugins installed from the screen.
-- [ ] The guide lists the official plugins with a zip each, and someone with only the guide installs one.
-- [ ] The binary size and the RSS thresholds of the MVP still hold.
+- [x] With the variable unset, no route installs or removes code, and the screen names the variable.
+- [x] An archive that leaves its folder, holds a link, passes a limit, repeats an installed or built-in version, or changes a plugin's family is refused and writes nothing, each with its test.
+- [x] An install serves new page loads without a restart, and removing the serving version brings back the one below it, with an end-to-end test.
+- [x] Backup and restore carry the plugins installed from the screen.
+- [x] The guide lists the official plugins with a zip each, and someone with only the guide installs one.
+- [x] The binary size and the RSS thresholds of the MVP still hold.
+
+Exit criteria met: with `CADOCS_PLUGIN_UPLOAD` unset both routes answer `404` before any session check (permission matrix) and the screen names the variable; each refused archive, a NUL in a name added by the exit review, writes nothing, each with its test; an install serves new page loads and a removal brings back the version below, end to end; a restore brings back the installed plugins; a reviewer installed `word-count` from the guide alone; the binary is 21.2 MB and the MVP RSS thresholds hold ([ARCHITECTURE.md](ARCHITECTURE.md#plugin-uploads-results)). The exit review also made the screen name the plugin zip limit of 10 MiB instead of the import one. Left open in [server notes](notes/server.md): a crash mid-install leaves `data/.plugin-<hex>` behind, and a writable folder mounted over `plugins/` apart from the data folder makes installs fail, as the guide warns.
 
 ## V2
 

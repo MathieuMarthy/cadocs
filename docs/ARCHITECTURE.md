@@ -278,6 +278,10 @@ Step 82, on 2026-12-01, the same scenario and machine, one run: idle 12.7 MB, 30
 
 Step 91, on 2026-12-05, the same scenario and machine, one run: idle 13.3 MB, 30 active users 34.4, after 3 login peaks 15.4 (target 23.2), 256 rooms 21.0. Every target holds, within one run's noise of V1.2. Search matching all pages: 16.6 ms at p95. Binary 21.05 MB (+450 KB since V1.2: the plugin library, its screens and three built-in plugins). Details in the [benchmark notes](notes/benchmark.md#measures).
 
+### Plugin uploads results
+
+Step U8, on 2026-12-11, the same scenario and machine, one run, in MB (10^6 bytes): idle 13.8, 30 active users 35.3, after 3 login peaks 16.2 (target 23.8), 256 rooms 22.1. Every target holds. In KiB, as the benchmark prints them, idle went from 13336 at the Plugins exit to 13444, within one run's noise (the Plugins line above reads KiB as MB). Search matching all pages: 17.8 ms at p95. Binary 21.2 MB (+164 KB: plugin installs and removals, and their screen). Details in the [benchmark notes](notes/benchmark.md#measures).
+
 ## Limits accepted by design
 
 - One process on one machine: no horizontal scaling or active-active high availability (ADR 0006).
