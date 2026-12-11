@@ -31,16 +31,16 @@ A plugin marked included serves with no step. To install one of the others:
 - Otherwise, whoever runs the server unzips it and restarts cadocs, as in [install plugins](./plugins). The zip holds the plugin's files with no folder of its own, so it goes into a new folder named after its id and version. With the [systemd service](../install/binary), whose data folder is `/var/lib/cadocs`, copy the zip where the `cadocs` user can read it, such as `/tmp`, then:
 
   ```sh
-  sudo -u cadocs mkdir -p /var/lib/cadocs/plugins/word-count/1.0.0
-  sudo -u cadocs unzip /tmp/word-count-1.0.0.zip -d /var/lib/cadocs/plugins/word-count/1.0.0
+  sudo -u cadocs mkdir -p /var/lib/cadocs/plugins/word-count/1.1.0
+  sudo -u cadocs unzip /tmp/word-count-1.1.0.zip -d /var/lib/cadocs/plugins/word-count/1.1.0
   sudo systemctl restart cadocs
   ```
 
   With Docker, in the `./plugins` folder that [install plugins](./plugins) mounts, beside `compose.yaml`:
 
   ```sh
-  mkdir -p plugins/word-count/1.0.0
-  unzip word-count-1.0.0.zip -d plugins/word-count/1.0.0
+  mkdir -p plugins/word-count/1.1.0
+  unzip word-count-1.1.0.zip -d plugins/word-count/1.1.0
   docker compose restart
   ```
 

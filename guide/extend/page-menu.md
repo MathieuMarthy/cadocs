@@ -4,7 +4,7 @@ This page is for developers. At its end, a plugin of yours adds an entry to each
 
 It is a `user` plugin with a module. You need a test server and the steps of [write a plugin](./write).
 
-The finished plugin is in the [plugin catalogue](../configure/catalogue) as `word-count`, and its files in [`plugins/word-count/`](https://github.com/MathieuMarthy/cadocs/tree/main/plugins/word-count) of the repository. Yours is `my-word-count`, so a server can hold both. A person who uses both gets the shortcut from `my-word-count` only, and the console says `plugin word-count: Mod-Shift-k is already taken`.
+The catalogue's `word-count` ([plugin catalogue](../configure/catalogue)) started as this plugin. Since version 1.1.0 it shows the count in the page's top bar with `status` instead, described in [the module and its API](#the-module-and-its-api), and its files are in [`plugins/word-count/`](https://github.com/MathieuMarthy/cadocs/tree/main/plugins/word-count) of the repository. Yours is `my-word-count`, so a server can hold both.
 
 ## Steps
 

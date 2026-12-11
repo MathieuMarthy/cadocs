@@ -1,0 +1,12 @@
+{
+  "id": "word-count",
+  "version": "1.1.0",
+  "family": "user",
+  "api": 1,
+  "name": { "en": "word count", "fr": "nombre de mots" },
+  "description": {
+    "en": "Shows the word count of each page in its top bar, kept up to date as the page changes, once you turn the plugin on in your account",
+    "fr": "Affiche le nombre de mots de chaque page dans sa barre du haut, à jour à chaque modification, une fois le plugin activé dans votre compte"
+  },
+  "js": "index.js"
+}

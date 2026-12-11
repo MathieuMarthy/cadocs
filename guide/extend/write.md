@@ -51,6 +51,7 @@ Errors show in the browser's console. Only a `run` that fails, or the `create` o
 - `plugin my-word-count failed to load`, then the error: the module threw, at import or in its default function, or broke a rule of the API, such as `plugin my-word-count: button needs a label { en, fr }`. The plugin adds nothing, and the others run.
 - `plugin my-word-count: Mod-Shift-k is already taken`: the app or an earlier plugin holds that key press. The rest of the plugin runs.
 - `plugin status failed to show status/badge`: a block's `view` or `update` threw. The block shows its `text`.
+- `plugin my-word-count failed to render its status`, once until the tab reloads: a `status` `render` threw, or returned something other than a string. Its text shows nothing until it works again.
 - `the plugin my word count ran into an error`, on screen: a `run` or a `create` threw. The console holds the error.
 
 ## Hand it over

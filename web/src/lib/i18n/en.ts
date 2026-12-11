@@ -638,4 +638,6 @@ export const en = {
     "the user guide has a plugin catalogue, starting with a word count plugin, each a zip ready to install.",
   "news.0.3.3.feature.pluginHelp":
     "each plugin says what it does and how to use it, and the admin screen links to the catalogue of official plugins.",
+  "news.0.3.3.feature.pluginStatus":
+    "plugins can show a short text in the top bar of each page, and the word count plugin now counts as you type there.",
 } satisfies Record<string, string | { one?: string; other: string }>;

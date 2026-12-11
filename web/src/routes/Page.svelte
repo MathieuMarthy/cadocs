@@ -22,7 +22,7 @@
   import { describe } from "../lib/form.svelte";
   import { acquireNav, canEdit, lastWorkspace, type Nav, type PageView } from "../lib/nav.svelte";
   import { notify } from "../lib/notice.svelte";
-  import { labelOf, registered, runPlugin, type PageAction } from "../lib/plugins.svelte";
+  import { labelOf, registered, runPlugin, statusText, type PageAction } from "../lib/plugins.svelte";
   import { inText, isMac, matches } from "../lib/shortcuts";
   import { app, sessionEnded } from "../lib/session.svelte";
   import Message from "./Message.svelte";
@@ -164,6 +164,24 @@
 
   /** The page as plugins get it. */
   const pluginPage = () => ({ id, title: shownTitle, doc: page?.json() ?? null });
+
+  /** What plugins show in the top bar, in load order, read again at most every 300 ms. */
+  let statuses = $state<string[]>([]);
+  let statusTimer: ReturnType<typeof setTimeout> | null = null;
+  function showStatuses() {
+    statusTimer ??= setTimeout(() => {
+      statusTimer = null;
+      // The document is made JSON only here, and only when some plugin shows a status.
+      const view = page && registered.statuses.length > 0 ? pluginPage() : null;
+      statuses = view ? registered.statuses.map((item) => statusText(item, view)) : [];
+    }, 300);
+  }
+  // A plugin that loads late or a new title shows at once, a document change through `onChanged`.
+  $effect(() => {
+    void registered.statuses.length;
+    void shownTitle;
+    showStatuses();
+  });
 
   // Plugin shortcuts hold while a page is open, after the editor's and the shell's own.
   $effect(() => {
@@ -315,6 +333,7 @@
         onOutdated: () => (stale = "page.outdated"),
         onSynced() {
           synced = true;
+          showStatuses();
           comments.editorSynced();
         },
         onCommentsFound: (found) => comments.foundChanged(found),
@@ -323,6 +342,7 @@
           panelOpen = true;
         },
         onSelection: (hasText) => (comments.hasSelection = hasText),
+        onChanged: showStatuses,
         onFinalClose(code) {
           page?.destroy();
           page = null;
@@ -343,6 +363,7 @@
     return () => {
       left = true;
       if (retry) clearTimeout(retry);
+      if (statusTimer) clearTimeout(statusTimer);
       comments.stop();
       page?.destroy();
     };
@@ -363,6 +384,9 @@
   <Shell title={shownTitle} {workspace} guess={false} {crumbs} here={row} bare>
     {#snippet end()}
       <span bind:this={status} class="status" role="status"></span>
+      {#each statuses as text, at (at)}
+        {#if text}<span class="status plugin-status">{text}</span>{/if}
+      {/each}
       <div bind:this={presence} class="presence"></div>
       <button
         type="button"

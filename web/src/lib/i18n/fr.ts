@@ -670,4 +670,6 @@ export const fr: Catalogue = {
     "le guide d'utilisation a un catalogue de plugins, à commencer par un compteur de mots, chacun en zip prêt à installer.",
   "news.0.3.3.feature.pluginHelp":
     "chaque plugin dit ce qu'il fait et comment s'en servir, et l'écran d'administration renvoie au catalogue des plugins officiels.",
+  "news.0.3.3.feature.pluginStatus":
+    "les plugins peuvent afficher un court texte dans la barre du haut de chaque page, et le plugin de nombre de mots y compte désormais pendant la frappe.",
 };

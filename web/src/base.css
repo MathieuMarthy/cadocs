@@ -115,6 +115,15 @@ body {
   color: var(--accent-text);
 }
 
+/* A plugin's text (ADR 0034): short by contract, cut if it is not. */
+.plugin-status {
+  display: inline-block;
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .topbar a {
   color: inherit;
   text-decoration: none;

@@ -157,7 +157,7 @@ try {
       // The other theme's run installed it: take it back, so the prompt shows on the list before.
       const { plugins } = await server.call("GET", "/admin/plugins");
       if (plugins.some((plugin: { id: string }) => plugin.id === "word-count")) {
-        await server.call("DELETE", "/admin/plugins/word-count/1.0.0", { current_password: PASSWORD });
+        await server.call("DELETE", "/admin/plugins/word-count/1.1.0", { current_password: PASSWORD });
       }
       await page.goto(`${server.url}/admin`);
       const section = page.getByRole("region", { name: "plugins" });
@@ -169,7 +169,7 @@ try {
       const section = page.getByRole("region", { name: "plugins" });
       await section.getByRole("button", { name: "install", exact: true }).click();
       await section.getByLabel("current password").waitFor({ state: "hidden" });
-      await section.getByRole("button", { name: "remove word-count 1.0.0" }).waitFor();
+      await section.getByRole("button", { name: "remove word-count 1.1.0" }).waitFor();
       await scrollTo(page, "plugins");
     },
   };

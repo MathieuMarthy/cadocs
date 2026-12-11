@@ -98,6 +98,7 @@ export default function (cadocs) {
 ```
 
 - `export({ label, extension, run })` and `button({ label, run })` add an entry to the page menu. `run(page)` gets `{ id, title, doc }`, where `doc` is the ProseMirror JSON of the page in the tab. An export returns a string or a `Blob`, saved as `<title>.<extension>`.
+- `status({ render })` adds a short text to the top bar of the open page, beside the sync status. `render(page)` gets the same `page` as `run` and returns a string, or nothing to show nothing, shown as plain text, never HTML. The app calls it when the page opens, when its title changes and, at most every 300 ms, when its document changes, here or in another tab. Texts keep the load order. A `render` that throws, or returns something other than a string, shows nothing and is logged once. `status` came in 0.3.3 within API `1`: on an older release the call throws and the plugin adds nothing, so a plugin that must also run there checks `if (cadocs.status)` first.
 - `shortcut({ keys, label, run })` binds a key press such as `Mod-Shift-k` while a page is open, and lists it with the editor's shortcuts. A press the app or an earlier plugin holds is refused with a console warning. Plugins load in `id` order, user plugins first.
 - `block(...)`, below, is for content plugins.
 

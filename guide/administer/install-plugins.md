@@ -2,7 +2,7 @@
 
 This page is for instance admins. At its end, a plugin from the [plugin catalogue](../configure/catalogue), or one an author sent you as a zip, serves to everyone, with no restart, and you know how to remove a version.
 
-You need an instance admin account and the zip of one plugin version, such as `word-count-1.0.0.zip` from the catalogue, which the `plugins` section of the admin screen links to. Whoever runs the server must have turned uploads on ([turn on plugin uploads](../configure/uploads)). If the `plugins` section of the admin screen says `this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.`, ask them.
+You need an instance admin account and the zip of one plugin version, such as `word-count-1.1.0.zip` from the catalogue, which the `plugins` section of the admin screen links to. Whoever runs the server must have turned uploads on ([turn on plugin uploads](../configure/uploads)). If the `plugins` section of the admin screen says `this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.`, ask them.
 
 Install only plugins you trust: a plugin's code runs in the browser of everyone who uses it, with their account.
 
@@ -12,17 +12,17 @@ Install only plugins you trust: a plugin's code runs in the browser of everyone 
 2. Drag the zip onto `drop the zip of a plugin version here, or`, or click `pick a zip` and pick it.
 3. The screen asks `install <file>? the next page loads get it, open tabs keep their version until they reload.` Type your password in `current password` and click `install`.
 
-   ![the install prompt for word-count-1.0.0.zip, with the password typed](/screens/plugin-install-light.png){.light-only}
-   ![the install prompt for word-count-1.0.0.zip, with the password typed](/screens/plugin-install-dark.png){.dark-only}
+   ![the install prompt for word-count-1.1.0.zip, with the password typed](/screens/plugin-install-light.png){.light-only}
+   ![the install prompt for word-count-1.1.0.zip, with the password typed](/screens/plugin-install-dark.png){.dark-only}
 
    An account with no password, which logs in through a provider or a passkey, sees no password field. It needs a login of the last 10 minutes: if the screen says so, log out and in again, then install.
 
 4. The prompt closes and the plugin shows in the list, with its name, its id and the version that serves, what it does and how to use it when its author says so, its family, `user` or `content`, and below, each version installed. A version you installed has a bin icon beside it, which says `remove` on hover; a version that comes with cadocs says `built-in`.
 
-   ![the plugins list, word count 1.0.0 installed beside the built-in plugins](/screens/plugin-versions-light.png){.light-only}
-   ![the plugins list, word count 1.0.0 installed beside the built-in plugins](/screens/plugin-versions-dark.png){.dark-only}
+   ![the plugins list, word count 1.1.0 installed beside the built-in plugins](/screens/plugin-versions-light.png){.light-only}
+   ![the plugins list, word count 1.1.0 installed beside the built-in plugins](/screens/plugin-versions-dark.png){.dark-only}
 
-5. Tell people. Pages opened from now on get the plugin; tabs already open get it once reloaded. A `user` plugin, such as `word count`, is turned on by each person, with `use` in their account's `plugins`. Then, for `word count`, `count words` shows in each page's `more actions` menu, and `Ctrl+Shift+K` (`⌘⇧K` on a Mac) does the same. A `content` plugin is offered by a workspace admin, with `offer` in the workspace's `plugins` ([offer content plugins](./plugins)).
+5. Tell people. Pages opened from now on get the plugin; tabs already open get it once reloaded. A `user` plugin, such as `word count`, is turned on by each person, with `use` in their account's `plugins`. Then, for `word count`, each page's top bar shows its word count, such as `5 words`, beside the sync status, and keeps it up to date as the page changes. A `content` plugin is offered by a workspace admin, with `offer` in the workspace's `plugins` ([offer content plugins](./plugins)).
 
 ## Upgrade a plugin
 

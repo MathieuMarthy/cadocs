@@ -163,6 +163,48 @@ test("a plugin written for another API version is not loaded", async ({ page, se
   expect(await token(page, "--plugin-helper")).toBe("");
 });
 
+test("statuses show in the top bar, follow the page, and one that throws breaks nothing", async ({
+  page,
+  server,
+}) => {
+  // Loaded in `id` order: `a-letters` first, then `b-noisy`, whose first status always throws.
+  install(server, "a-letters", { js: "index.js", enabled_by_default: true }, {
+    "index.js": `const text = (node) => node.text ?? (node.content ?? []).map(text).join("");
+    export default function (cadocs) {
+      cadocs.status({ render: (page) => page.title + ": " + text(page.doc).length + " letters" });
+    }`,
+  });
+  install(server, "b-noisy", { js: "index.js", enabled_by_default: true }, {
+    "index.js": `export default function (cadocs) {
+      cadocs.status({ render() { throw new Error("noisy on purpose"); } });
+      cadocs.status({ render: () => "<b>noisy</b>" });
+    }`,
+  });
+  await server.restart();
+  const id = await server.page("plugins");
+  await asOwner(page, server);
+  const failures: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes("b-noisy")) failures.push(message.text());
+  });
+  await page.goto(`${server.url}/?page=${id}`);
+  const statuses = page.getByRole("banner").locator(".plugin-status");
+
+  // In load order, as plain text, the one that throws showing nothing.
+  await expect(statuses).toHaveText(["untitled: 0 letters", "<b>noisy</b>"]);
+  await editor(page).click();
+  await page.keyboard.type("abc");
+  await expect(editor(page)).toContainText("abc");
+  await expect(statuses.first()).toHaveText("untitled: 3 letters");
+  await page.getByRole("textbox", { name: "page title" }).fill("Notes");
+  await expect(statuses.first()).toHaveText("Notes: 3 letters");
+  await editor(page).click();
+  await page.keyboard.type("de");
+  await expect(statuses.first()).toHaveText("Notes: 5 letters");
+  // Logged once, however often it ran.
+  expect(failures).toHaveLength(1);
+});
+
 /**
  * Picks the one slash command `query` finds. Content plugins load with the workspace, after the
  * editor, and the menu reads its list as it is typed: a query typed sooner is typed again.
@@ -623,18 +665,16 @@ uploads("a zip of the guide's catalogue installs from the admin screen and runs"
   await installed.getByLabel("pick a zip").setInputFiles({ name, mimeType: "application/zip", buffer });
   await installed.getByLabel("current password").fill(PASSWORD);
   await installed.getByRole("button", { name: "install", exact: true }).click();
-  await expect(installed.getByRole("listitem").filter({ hasText: "word count" }).first()).toContainText("1.0.0");
+  await expect(installed.getByRole("listitem").filter({ hasText: "word count" }).first()).toContainText("1.1.0");
 
   await page.goto(`${server.url}/account/plugins`);
   await page.getByRole("checkbox", { name: "use word count" }).check();
   await page.goto(`${server.url}/?page=${id}`);
+  const count = page.getByRole("banner").locator(".plugin-status");
+  await expect(count).toHaveText("0 words");
   await editor(page).click();
-  await page.keyboard.type("One two three four five");
-  await menu(page).click();
-  // The click returns only once the alert is closed.
-  const said = new Promise<string>((done) =>
-    page.once("dialog", (dialog) => dialog.accept().then(() => done(dialog.message()))),
-  );
-  await page.getByRole("menuitem", { name: "count words" }).click();
-  expect(await said).toBe("5 words");
+  await page.keyboard.type("One");
+  await expect(count).toHaveText("1 word");
+  await page.keyboard.type(" two three four five");
+  await expect(count).toHaveText("5 words");
 });
