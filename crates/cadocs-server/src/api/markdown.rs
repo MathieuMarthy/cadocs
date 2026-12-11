@@ -456,7 +456,7 @@ pub(super) struct Archive {
     pub(super) entries: HashMap<String, Entry>,
 }
 
-pub(super) fn unreadable_zip(error: ZipError) -> ApiError {
+pub(crate) fn unreadable_zip(error: ZipError) -> ApiError {
     match error {
         ZipError::CompressionNotSupported(_) => invalid("file", "compression")
             .with_message("The zip uses a compression other than deflate"),
@@ -571,7 +571,7 @@ impl Archive {
 /// Bounds what parsing the zip's directory reads, before it is parsed: few entries, a small
 /// directory right before its end record, and no zip64 records, whose sizes would be elsewhere.
 /// The end record is found as the parser finds it, the last one in the file.
-async fn check_directory(file: &mut File, max_entries: u16) -> Result<u64, ApiError> {
+pub(crate) async fn check_directory(file: &mut File, max_entries: u16) -> Result<u64, ApiError> {
     let unreadable = || invalid("file", "invalid").with_message("The zip cannot be read");
     let length = file
         .seek(SeekFrom::End(0))

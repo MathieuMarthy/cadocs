@@ -119,5 +119,6 @@ Plugin rows get their REST tests with their routes: listing the library (step 84
 | Scope item | Tests |
 | --- | --- |
 | The library reloads (step U1) | `server/src/plugins.rs` `a_reload_serves_a_folder_added_after_start_and_keeps_old_snapshots` (a folder added after start serves once reloaded, not before, built-in ones still there, a snapshot taken before the reload unchanged) |
+| Unpacking (step U2) | `server/src/plugins.rs` `each_refused_archive_writes_nothing` (not a zip, no manifest, two top folders, a link, an absolute name, `..`, `.` and empty segments, a backslash, 501 entries, a broken manifest, a missing entry file, an installed version, a built-in version, another family: each names its rule and leaves the data folder byte for byte), `the_unpacked_size_is_counted_while_reading` (headers that declare 1 byte for 50 MiB), `a_valid_archive_gives_the_folder_a_copy_by_hand_would` (root and top folder layouts, `README.md` and `LICENSE` left out, the library serves it), `remove_takes_one_version_off_the_disk` (built-in refused, unknown not found, the id folder gone with its last version) |
 
 Not automated: the RAM targets (`bench/rss.sh`), except that a hash's memory goes back with no trim (`server/hash_memory.rs`, ADR 0023), the release workflow as a whole, which runs on a tag, and the CI review of step 69, which `docs/notes/ci.md` describes.
