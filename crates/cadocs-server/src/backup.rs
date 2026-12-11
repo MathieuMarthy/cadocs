@@ -1,5 +1,6 @@
 //! `cadocs backup` and `cadocs restore` (`docs/OPERATIONS.md`). A backup is a folder holding
-//! `cadocs.db`, written by `VACUUM INTO`, and a copy of `files/` when attachments are on disk.
+//! `cadocs.db`, written by `VACUUM INTO`, a copy of `files/` when attachments are on disk, and a
+//! copy of `plugins/` (ADR 0036).
 
 use std::fs::{self, File};
 use std::io;
@@ -12,6 +13,7 @@ use crate::data_dir;
 
 const DATABASE: &str = "cadocs.db";
 const FILES: &str = "files";
+const PLUGINS: &str = "plugins";
 /// What a copy is called until it is complete. A run cut short leaves one, which the next run
 /// replaces and no copy ever carries over.
 const PARTIAL: &str = ".partial";
@@ -55,6 +57,7 @@ pub async fn backup(data_dir: &Path, to: &Path, local_files: bool) -> anyhow::Re
     if local_files {
         copied.files += copy_files(&data_dir.join(FILES), &to.join(FILES))?;
     }
+    mirror(&data_dir.join(PLUGINS), &to.join(PLUGINS))?;
     Ok(copied)
 }
 
@@ -92,6 +95,7 @@ pub async fn restore(from: &Path, data_dir: &Path, local_files: bool) -> anyhow:
     if local_files {
         copied.files = copy_files(&from.join(FILES), &data_dir.join(FILES))?;
     }
+    copy_files(&from.join(PLUGINS), &data_dir.join(PLUGINS))?;
     publish(&partial, &data_dir.join(DATABASE))?;
     Ok(copied)
 }
@@ -140,6 +144,15 @@ fn make_dirs(path: &Path) -> anyhow::Result<()> {
     sync(parent)
 }
 
+fn remove_dir_if_present(path: &Path) -> anyhow::Result<()> {
+    match fs::remove_dir_all(path) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => {
+            Err(error).with_context(|| format!("cannot remove {}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 fn remove_if_present(path: &Path) -> anyhow::Result<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -171,6 +184,20 @@ fn copy_one(from: &Path, to: &Path) -> anyhow::Result<()> {
         .with_context(|| format!("cannot copy {} to {}", from.display(), partial.display()))?;
     sync(&partial)?;
     publish(&partial, to)
+}
+
+/// Replaces `to` with a fresh copy of `from`, so a plugin version removed since the last backup
+/// is not restored. shortcut: a run cut short between the removal and the rename leaves the
+/// backup without `to` until the next run; a swap would need `renameat2`, if that ever matters.
+fn mirror(from: &Path, to: &Path) -> anyhow::Result<()> {
+    let partial = PathBuf::from(format!("{}{PARTIAL}", to.display()));
+    remove_dir_if_present(&partial)?;
+    copy_files(from, &partial)?;
+    remove_dir_if_present(to)?;
+    if partial.exists() {
+        publish(&partial, to)?;
+    }
+    Ok(())
 }
 
 /// Copies every file under `from` that `to` lacks, and returns how many. An attachment never
