@@ -38,6 +38,7 @@ pub struct BuiltinPlugins;
 const API_VERSIONS: [u32; 1] = [1];
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_NAME_CHARS: usize = 60;
+const MAX_DESCRIPTION_CHARS: usize = 300;
 const MAX_KINDS: usize = 20;
 /// Entries and unpacked bytes of an uploaded zip (ADR 0036). The bytes are counted as read.
 const MAX_UPLOAD_ENTRIES: u16 = 500;
@@ -82,6 +83,14 @@ pub struct Name {
     pub fr: String,
 }
 
+/// A description is `{ en, fr }`, or one English string as step U6 wrote it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Description {
+    Both(Name),
+    English(String),
+}
+
 /// `plugin.json`. Unknown fields are ignored, so a later field does not break this release.
 #[derive(Deserialize)]
 struct Manifest {
@@ -90,6 +99,7 @@ struct Manifest {
     family: Family,
     api: u32,
     name: Name,
+    description: Option<Description>,
     js: Option<String>,
     css: Option<String>,
     kinds: Option<Vec<String>>,
@@ -106,6 +116,7 @@ pub struct Plugin {
     /// The plugin API version it was written for, which the web loader checks again.
     pub api: u32,
     pub name: Name,
+    pub description: Option<Name>,
     pub kinds: Vec<String>,
     pub enabled_by_default: bool,
     pub builtin: bool,
@@ -436,6 +447,18 @@ fn check(
             return Err(format!("the {lang} name is not 1 to 60 characters"));
         }
     }
+    let description = manifest.description.map(|description| match description {
+        Description::Both(both) => both,
+        Description::English(en) => Name { fr: en.clone(), en },
+    });
+    if let Some(description) = &description {
+        for (lang, text) in [("en", &description.en), ("fr", &description.fr)] {
+            let length = text.trim().chars().count();
+            if !(1..=MAX_DESCRIPTION_CHARS).contains(&length) {
+                return Err(format!("the {lang} description is not 1 to 300 characters"));
+            }
+        }
+    }
     for (field, entry, extension) in [("js", &manifest.js, ".js"), ("css", &manifest.css, ".css")] {
         if let Some(entry) = entry
             && (!entry.ends_with(extension) || !safe_path(entry) || !exists(entry))
@@ -477,6 +500,7 @@ fn check(
         family: manifest.family,
         api: manifest.api,
         name: manifest.name,
+        description,
         kinds,
         enabled_by_default: manifest.enabled_by_default,
         builtin: false,
@@ -889,6 +913,20 @@ mod tests {
     }
 
     #[test]
+    fn the_description_is_optional_and_in_both_languages() {
+        let description = |changes| checked(changes).unwrap().0.description;
+        assert!(description(serde_json::json!({})).is_none());
+        let both = serde_json::json!({ "en": "Draws a board", "fr": "Dessine un tableau" });
+        let read = description(serde_json::json!({ "description": both })).unwrap();
+        assert_eq!((read.en.as_str(), read.fr.as_str()), ("Draws a board", "Dessine un tableau"));
+        // Step U6 wrote one English string: it still loads, shown in both languages.
+        let read = description(serde_json::json!({ "description": "Draws a board" })).unwrap();
+        assert_eq!((read.en.as_str(), read.fr.as_str()), ("Draws a board", "Draws a board"));
+        let long = serde_json::json!({ "en": "x".repeat(300), "fr": "x" });
+        assert!(description(serde_json::json!({ "description": long })).is_some());
+    }
+
+    #[test]
     fn each_rule_of_the_manifest_is_checked() {
         let broken = [
             serde_json::json!({ "id": "Kanban" }),
@@ -902,6 +940,11 @@ mod tests {
             serde_json::json!({ "name": { "en": "  ", "fr": "Tableau" } }),
             serde_json::json!({ "name": { "en": "x".repeat(61), "fr": "Tableau" } }),
             serde_json::json!({ "name": { "en": "Board" } }),
+            serde_json::json!({ "description": { "en": " ", "fr": "Tableau" } }),
+            serde_json::json!({ "description": { "en": "Board", "fr": "x".repeat(301) } }),
+            serde_json::json!({ "description": { "en": "Board" } }),
+            serde_json::json!({ "description": "" }),
+            serde_json::json!({ "description": 3 }),
             serde_json::json!({ "js": "missing.js" }),
             serde_json::json!({ "js": "style.css" }),
             serde_json::json!({ "js": "../index.js" }),

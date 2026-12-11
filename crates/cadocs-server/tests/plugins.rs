@@ -31,6 +31,7 @@ fn theme(id: &str, version: &str) -> Value {
         "family": "user",
         "api": 1,
         "name": { "en": "Dark", "fr": "Sombre" },
+        "description": { "en": "Dark tones", "fr": "Tons sombres" },
         "css": "theme.css",
         "enabled_by_default": true,
     })
@@ -106,7 +107,7 @@ async fn the_admin_list_shows_the_serving_version_of_each_valid_plugin() {
         json!({ "upload": false, "plugins": [
             {
                 "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
-                "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
+                "name": { "en": "Dark", "fr": "Sombre" }, "description": { "en": "Dark tones", "fr": "Tons sombres" }, "kinds": [],
                 "enabled_by_default": true, "builtin": false,
                 "js": null, "css": "/plugins/dark/1.10.0/theme.css",
                 "versions": [
@@ -116,14 +117,14 @@ async fn the_admin_list_shows_the_serving_version_of_each_valid_plugin() {
             },
             {
                 "id": "hello", "version": "1.0.0", "family": "content", "api": 1,
-                "name": { "en": "Hello", "fr": "Bonjour" }, "kinds": ["greeting"],
+                "name": { "en": "Hello", "fr": "Bonjour" }, "description": null, "kinds": ["greeting"],
                 "enabled_by_default": false, "builtin": true,
                 "js": "/plugins/hello/1.0.0/index.js", "css": null,
                 "versions": [{ "version": "1.0.0", "builtin": true }],
             },
             {
                 "id": "night", "version": "1.0.0", "family": "user", "api": 1,
-                "name": { "en": "Night", "fr": "Nuit" }, "kinds": [],
+                "name": { "en": "Night", "fr": "Nuit" }, "description": null, "kinds": [],
                 "enabled_by_default": false, "builtin": true,
                 "js": null, "css": "/plugins/night/1.0.0/theme.css",
                 "versions": [{ "version": "1.0.0", "builtin": true }],
@@ -246,7 +247,7 @@ async fn each_user_enables_their_user_plugins_from_the_defaults() {
         reply.body["plugins"][0],
         json!({
             "id": "dark", "version": "1.10.0", "family": "user", "api": 1,
-            "name": { "en": "Dark", "fr": "Sombre" }, "kinds": [],
+            "name": { "en": "Dark", "fr": "Sombre" }, "description": { "en": "Dark tones", "fr": "Tons sombres" }, "kinds": [],
             "enabled_by_default": true, "builtin": false,
             "js": null, "css": "/plugins/dark/1.10.0/theme.css", "enabled": true,
         })
@@ -349,7 +350,7 @@ async fn a_workspace_offers_content_plugins_that_each_member_enables() {
         reply.body["plugins"][0],
         json!({
             "id": "chart", "version": "2.0.0", "family": "content", "api": 1,
-            "name": { "en": "Chart", "fr": "Graphique" }, "kinds": ["chart", "graph"],
+            "name": { "en": "Chart", "fr": "Graphique" }, "description": null, "kinds": ["chart", "graph"],
             "enabled_by_default": true, "builtin": false,
             "js": "/plugins/chart/2.0.0/index.js", "css": null,
             "offered": false, "enabled": true,

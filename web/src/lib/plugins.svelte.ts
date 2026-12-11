@@ -27,6 +27,8 @@ export interface Installed {
   family: "content" | "user";
   api: number;
   name: Label;
+  /** What it does and how to use it, `null` when its manifest has none. */
+  description: Label | null;
   js: string | null;
   css: string | null;
   /** The block kinds of a content plugin, without its id. */

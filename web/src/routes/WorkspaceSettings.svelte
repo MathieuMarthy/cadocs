@@ -406,7 +406,9 @@
       {#each plugins ?? [] as plugin (plugin.id)}
         {@const name = labelOf(plugin.name)}
         <li class="record">
-          <div class="record-who">{name} <span>{plugin.id} {plugin.version}</span></div>
+          <div class="record-who">{name} <span>{plugin.id} {plugin.version}</span>
+            {#if plugin.description}<p class="record-note">{labelOf(plugin.description)}</p>{/if}
+          </div>
           {#if manages}
             <label class="check">
               <input

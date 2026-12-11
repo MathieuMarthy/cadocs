@@ -394,6 +394,10 @@ test("the screens list, offer and enable the built-in plugins", async ({ page, s
   await expect(item("sepia theme")).toContainText("user");
   await expect(item("plain text export")).toContainText("user");
   await expect(item("progress bar")).toContainText("content");
+  // Each shows what it does, and the guide's catalogue is one link away.
+  await expect(item("plain text export")).toContainText("from its more actions menu");
+  const catalogue = installed.getByRole("link", { name: "official plugins" });
+  await expect(catalogue).toHaveAttribute("href", "https://mathieumarthy.github.io/cadocs/configure/catalogue");
   // Uploads are off: the screen names the variable, and takes no file.
   await expect(installed).toContainText("CADOCS_PLUGIN_UPLOAD=true");
   await expect(installed.getByLabel("pick a zip")).toHaveCount(0);
@@ -402,6 +406,7 @@ test("the screens list, offer and enable the built-in plugins", async ({ page, s
   // User plugins, off by default, apply once enabled and the app loads again.
   await page.goto(`${server.url}/account/plugins`);
   expect(await token(page, "--bg")).not.toContain("#f4ecd8");
+  await expect(page.getByRole("listitem").filter({ hasText: "sepia theme" })).toContainText("Warm tones");
   for (const name of ["sepia theme", "plain text export"]) {
     const use = page.getByRole("checkbox", { name: `use ${name}` });
     await expect(use).not.toBeChecked();
@@ -534,6 +539,7 @@ uploads("a higher version uploaded from the admin screen serves without a restar
   const installed = page.getByRole("region", { name: "plugins" });
   const item = (name: string) => installed.getByRole("listitem").filter({ hasText: name });
   await expect(installed).not.toContainText("CADOCS_PLUGIN_UPLOAD");
+  await expect(installed.getByRole("link", { name: "official plugins" })).toBeVisible();
 
   // Picked with the button: the password is asked, and a wrong one refused.
   await installed.getByLabel("pick a zip").setInputFiles(file);

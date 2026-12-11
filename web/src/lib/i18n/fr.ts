@@ -609,6 +609,7 @@ export const fr: Catalogue = {
   "plugins.mine": "dans mon menu slash",
   "plugins.mineOf": "{name} dans mon menu slash",
   "plugins.uploadOff": "cet écran n'installe aucun plugin : l'opérateur l'active avec CADOCS_PLUGIN_UPLOAD=true.",
+  "plugins.catalogue": "les plugins officiels, chacun un zip à télécharger, sont dans le catalogue du guide",
   "plugins.drop": "déposez ici le zip d'une version de plugin, ou",
   "plugins.pick": "choisir un zip",
   "plugins.install": "installer",
@@ -667,4 +668,6 @@ export const fr: Catalogue = {
     "avec CADOCS_PLUGIN_UPLOAD, l'administrateur de l'instance installe et retire des versions de plugin depuis l'écran d'administration, sans redémarrage.",
   "news.0.3.3.feature.catalogue":
     "le guide d'utilisation a un catalogue de plugins, à commencer par un compteur de mots, chacun en zip prêt à installer.",
+  "news.0.3.3.feature.pluginHelp":
+    "chaque plugin dit ce qu'il fait et comment s'en servir, et l'écran d'administration renvoie au catalogue des plugins officiels.",
 };

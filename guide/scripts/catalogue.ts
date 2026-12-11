@@ -40,7 +40,7 @@ for (const [dir, builtin] of [
       );
       writeFileSync(join(out, file), zip(entries));
     }
-    rows.push({ id, name: name.en, family, version, description, zip: file });
+    rows.push({ id, name: name.en, family, version, description: description?.en, zip: file });
   }
 }
 writeFileSync(resolve(import.meta.dirname, "../.vitepress/catalogue.json"), JSON.stringify(rows, null, 2));

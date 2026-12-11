@@ -580,6 +580,7 @@ export const en = {
   "plugins.mine": "in my slash menu",
   "plugins.mineOf": "{name} in my slash menu",
   "plugins.uploadOff": "this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.",
+  "plugins.catalogue": "official plugins, each a zip to download, are in the user guide's catalogue",
   "plugins.drop": "drop the zip of a plugin version here, or",
   "plugins.pick": "pick a zip",
   "plugins.install": "install",
@@ -635,4 +636,6 @@ export const en = {
     "with CADOCS_PLUGIN_UPLOAD set, the instance admin installs and removes plugin versions from the admin screen, with no restart.",
   "news.0.3.3.feature.catalogue":
     "the user guide has a plugin catalogue, starting with a word count plugin, each a zip ready to install.",
+  "news.0.3.3.feature.pluginHelp":
+    "each plugin says what it does and how to use it, and the admin screen links to the catalogue of official plugins.",
 } satisfies Record<string, string | { one?: string; other: string }>;

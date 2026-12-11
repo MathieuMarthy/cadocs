@@ -1030,6 +1030,14 @@ button.row:hover {
   font-size: 12px;
 }
 
+/* What a record does, under its name, in the reading face. */
+.record-note {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
 .record-link {
   flex: 1 1 100%;
 }

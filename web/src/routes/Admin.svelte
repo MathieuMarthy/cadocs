@@ -47,6 +47,8 @@
   let plugins = $state<AdminPlugin[] | null>(null);
   /** Whether the operator lets this screen install plugins (ADR 0036). */
   let upload = $state(false);
+  // The guide's catalogue of official plugins (ADR 0036): the server fetches none itself.
+  const CATALOGUE = "https://mathieumarthy.github.io/cadocs/configure/catalogue";
   const pluginList = new Form();
   const loadPlugins = () =>
     pluginList.run(async () => {
@@ -290,6 +292,7 @@
     {:else if plugins}
       <p class="meta">{t("plugins.uploadOff")}</p>
     {/if}
+    <p class="meta"><a href={CATALOGUE} target="_blank" rel="noreferrer">{t("plugins.catalogue")}</a></p>
     {#if pending}
       <form class="plugin-prompt" onsubmit={confirmPlugin}>
         <p class="meta">
@@ -326,7 +329,9 @@
     <ul class="records">
       {#each plugins ?? [] as plugin (plugin.id)}
         <li class="record">
-          <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span></div>
+          <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span>
+            {#if plugin.description}<p class="record-note">{labelOf(plugin.description)}</p>{/if}
+          </div>
           <span class="badges">
             <span class="badge">{t(plugin.family === "user" ? "plugins.user" : "plugins.content")}</span>
             {#if plugin.builtin}<span class="badge">{t("plugins.builtin")}</span>{/if}

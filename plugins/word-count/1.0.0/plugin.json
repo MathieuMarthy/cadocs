@@ -4,6 +4,9 @@
   "family": "user",
   "api": 1,
   "name": { "en": "word count", "fr": "nombre de mots" },
-  "description": "Counts the words of the open page, from its more actions menu or with Ctrl+Shift+K",
+  "description": {
+    "en": "Counts the words of the open page, from its more actions menu or with Ctrl+Shift+K (Cmd+Shift+K on a Mac)",
+    "fr": "Compte les mots de la page ouverte, depuis son menu plus d'actions ou avec Ctrl+Maj+K (Cmd+Maj+K sur Mac)"
+  },
   "js": "index.js"
 }

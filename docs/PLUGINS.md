@@ -53,6 +53,10 @@ Plugins the project maintains without building them in live in `plugins/<id>/<ve
   "family": "content",
   "api": 1,
   "name": { "en": "progress bar", "fr": "barre d'avancement" },
+  "description": {
+    "en": "A progress bar block, 0 to 100 %. Once the workspace offers it, type /progress in a page and drag the bar",
+    "fr": "Un bloc barre d'avancement, de 0 à 100 %. Une fois que l'espace de travail le propose, tapez /barre dans une page et faites glisser la barre"
+  },
   "js": "index.js",
   "css": "style.css",
   "kinds": ["bar"],
@@ -60,7 +64,7 @@ Plugins the project maintains without building them in live in `plugins/<id>/<ve
 }
 ```
 
-`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. `description`, optional, is one English sentence of what the plugin does, which the guide's plugin catalogue shows; the server ignores it. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
+`id` is `[a-z0-9][a-z0-9-]{0,39}` and equals the folder name, `version` is three integers and equals its folder name, `api` is `1`. `js` and `css` are paths inside the folder, at least one of them, and a content plugin needs `js`. `kinds`, for content plugins only, names its blocks: a block's `kind` attribute is `<id>/<kind>`. `description`, optional, says in a sentence or two what the plugin does and how to use it (where its action is, its shortcut), in English and French: each is 1 to 300 characters once trimmed, as a name is 1 to 60, or the version is skipped. The screens that list plugins show it under the name, in the user's language, and the guide's catalogue shows the English one. A manifest of step U6, whose `description` is one string, still loads: the string serves both languages. Names and labels are lowercase in the interface's style, in English and French. ADR 0034 has every rule.
 
 Files are served under `/plugins/<id>/<version>/` to logged-in users, with these extensions only: `.js`, `.mjs`, `.css`, `.json`, `.svg`, `.png`, `.jpg`, `.webp`, `.woff2`. A module imports its siblings by relative path. Nothing loads from another origin: the content security policy is `'self'`.
 

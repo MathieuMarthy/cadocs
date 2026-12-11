@@ -2,7 +2,7 @@
 
 This page is for instance admins. At its end, a plugin from the [plugin catalogue](../configure/catalogue), or one an author sent you as a zip, serves to everyone, with no restart, and you know how to remove a version.
 
-You need an instance admin account and the zip of one plugin version, such as `word-count-1.0.0.zip` from the catalogue. Whoever runs the server must have turned uploads on ([turn on plugin uploads](../configure/uploads)). If the `plugins` section of the admin screen says `this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.`, ask them.
+You need an instance admin account and the zip of one plugin version, such as `word-count-1.0.0.zip` from the catalogue, which the `plugins` section of the admin screen links to. Whoever runs the server must have turned uploads on ([turn on plugin uploads](../configure/uploads)). If the `plugins` section of the admin screen says `this screen installs no plugin: the operator turns that on with CADOCS_PLUGIN_UPLOAD=true.`, ask them.
 
 Install only plugins you trust: a plugin's code runs in the browser of everyone who uses it, with their account.
 
@@ -17,7 +17,7 @@ Install only plugins you trust: a plugin's code runs in the browser of everyone 
 
    An account with no password, which logs in through a provider or a passkey, sees no password field. It needs a login of the last 10 minutes: if the screen says so, log out and in again, then install.
 
-4. The prompt closes and the plugin shows in the list, with its name, its id and the version that serves, its family, `user` or `content`, and below, each version installed. A version you installed has a bin icon beside it, which says `remove` on hover; a version that comes with cadocs says `built-in`.
+4. The prompt closes and the plugin shows in the list, with its name, its id and the version that serves, what it does and how to use it when its author says so, its family, `user` or `content`, and below, each version installed. A version you installed has a bin icon beside it, which says `remove` on hover; a version that comes with cadocs says `built-in`.
 
    ![the plugins list, word count 1.0.0 installed beside the built-in plugins](/screens/plugin-versions-light.png){.light-only}
    ![the plugins list, word count 1.0.0 installed beside the built-in plugins](/screens/plugin-versions-dark.png){.dark-only}
