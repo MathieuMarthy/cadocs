@@ -114,4 +114,10 @@ Plugin rows get their REST tests with their routes: listing the library (step 84
 | A plugin removed from the disk (step 91) | `e2e/plugins.spec.ts` `a block whose plugin is no longer installed shows its text and stays intact` (its text after a restart, the page still edits, installed again its view and `data` come back) |
 | Built-in plugins (step 90) | `server/src/plugins.rs` `the_built_in_plugins_all_load` (no manifest skipped, families), `e2e/plugins.spec.ts` `the screens list, offer and enable the built-in plugins` (the sepia theme's tokens, the plain text export of a page holding a progress block, the progress block's slider written and read by a member) |
 
+## Plugin uploads scope
+
+| Scope item | Tests |
+| --- | --- |
+| The library reloads (step U1) | `server/src/plugins.rs` `a_reload_serves_a_folder_added_after_start_and_keeps_old_snapshots` (a folder added after start serves once reloaded, not before, built-in ones still there, a snapshot taken before the reload unchanged) |
+
 Not automated: the RAM targets (`bench/rss.sh`), except that a hash's memory goes back with no trim (`server/hash_memory.rs`, ADR 0023), the release workflow as a whole, which runs on a tag, and the CI review of step 69, which `docs/notes/ci.md` describes.

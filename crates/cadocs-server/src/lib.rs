@@ -98,8 +98,9 @@ pub struct AppState<S, A> {
     pub people_searches: Arc<AccountLimiter>,
     /// The space exports, running or waiting to be downloaded.
     pub exports: Arc<api::exports::Exports>,
-    /// The plugin library, read at start and set after `new` like `mail`: empty by default.
-    pub plugins: Arc<plugins::Library>,
+    /// The plugin library, read at start and reloaded after a change (ADR 0036). Set after `new`
+    /// like `mail`: empty by default.
+    pub plugins: Arc<plugins::Plugins>,
     /// Each socket task holds a receiver, so shutdown can wait for them.
     sockets: watch::Sender<()>,
     /// Wakes the recheck of every socket.

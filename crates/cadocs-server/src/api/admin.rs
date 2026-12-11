@@ -53,7 +53,8 @@ async fn require_instance_admin(
 
 /// Both families, in their serving version (ADR 0034).
 async fn list_plugins<S, A>(State(state): State<AppState<S, A>>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({ "plugins": state.plugins.plugins().collect::<Vec<_>>() }))
+    let library = state.plugins.library();
+    Json(serde_json::json!({ "plugins": library.plugins().collect::<Vec<_>>() }))
 }
 
 #[derive(Serialize)]

@@ -11,7 +11,7 @@ use cadocs_server::assets::WebAssets;
 use cadocs_server::cli::{self, Command};
 use cadocs_server::config::{Config, FileStoreConfig};
 use cadocs_server::memory;
-use cadocs_server::plugins::{BuiltinPlugins, Library};
+use cadocs_server::plugins::{BuiltinPlugins, Plugins};
 use cadocs_server::session::{new_password_reset, setup_link};
 use cadocs_server::{AppState, backup, data_dir, privileges, serve, start_jobs};
 use cadocs_store::{AccountStore, DocStore, SqliteStore};
@@ -195,8 +195,8 @@ async fn run(config: Config) -> anyhow::Result<()> {
     state.workspace_creation = config.workspace_creation;
     state.registration = config.registration;
     state.oidc = config.oidc.into();
-    state.plugins = Arc::new(Library::load::<BuiltinPlugins>(
-        &config.data_dir.join("plugins"),
+    state.plugins = Arc::new(Plugins::load::<BuiltinPlugins>(
+        config.data_dir.join("plugins"),
     ));
     if let Some(smtp) = config.mail {
         let relay = format!("{}:{}", smtp.host, smtp.port);

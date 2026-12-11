@@ -1,10 +1,12 @@
 //! The plugin library (ADR 0016, ADR 0034): the versions installed in `data/plugins/<id>/<version>/`
-//! and those built into the binary, read once at startup, and their files served under `/plugins/`.
+//! and those built into the binary, read at startup and again after a change (ADR 0036), and their
+//! files served under `/plugins/`.
 
 use std::cmp::Reverse;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use axum::body::Body;
 use axum::extract::rejection::PathRejection;
@@ -223,6 +225,59 @@ impl Library {
     }
 }
 
+/// The library behind a lock that a reload swaps whole (ADR 0036). A request takes one snapshot
+/// with `library` and answers from it, whatever reloads meanwhile. The default holds no plugin.
+pub struct Plugins {
+    current: RwLock<Arc<Library>>,
+    dir: PathBuf,
+    load: fn(&Path) -> Library,
+    /// Keeps reloads in order, so a slow one cannot swap in a reading older than the last.
+    reloading: Mutex<()>,
+}
+
+impl Default for Plugins {
+    fn default() -> Self {
+        Self {
+            current: RwLock::default(),
+            dir: PathBuf::new(),
+            load: |_| Library::default(),
+            reloading: Mutex::new(()),
+        }
+    }
+}
+
+impl Plugins {
+    /// Reads the library as `Library::load` does, and keeps how to read it again.
+    pub fn load<B: RustEmbed>(dir: PathBuf) -> Self {
+        let load = Library::load::<B>;
+        Self {
+            current: RwLock::new(Arc::new(load(&dir))),
+            dir,
+            load,
+            reloading: Mutex::new(()),
+        }
+    }
+
+    /// The library as it is now, to read once per request.
+    pub fn library(&self) -> Arc<Library> {
+        self.current
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Reads the folders again and swaps the library. It reads the disk: call it off the async
+    /// workers.
+    pub fn reload(&self) {
+        let _order = self
+            .reloading
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let fresh = Arc::new((self.load)(&self.dir));
+        *self.current.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+    }
+}
+
 /// Each `<dir>/<id>/<version>/` folder, with its two names. Other entries are ignored.
 fn version_folders(dir: &Path) -> Vec<(PathBuf, String, String)> {
     let Ok(ids) = fs::read_dir(dir) else {
@@ -420,15 +475,16 @@ pub async fn serve<S: AccountStore, A>(
     if !matches!(session::current(&state, &headers).await, Ok(Some(_))) {
         return not_found();
     }
+    let library = state.plugins.library();
     let (Some(installed), true, Some(kind)) = (
-        state.plugins.version(&id, &version),
+        library.version(&id, &version),
         safe_path(&path),
         content_type(&path),
     ) else {
         return not_found();
     };
     let body = match &installed.folder {
-        None => match (state.plugins.builtin)(&format!("{id}/{version}/{path}")) {
+        None => match (library.builtin)(&format!("{id}/{version}/{path}")) {
             Some(file) => Body::from(file.data),
             None => return not_found(),
         },
@@ -503,6 +559,29 @@ mod tests {
                 ("text-export", Family::User, true),
             ]
         );
+    }
+
+    #[test]
+    fn a_reload_serves_a_folder_added_after_start_and_keeps_old_snapshots() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let plugins = Plugins::load::<BuiltinPlugins>(dir.path().to_owned());
+        let before = plugins.library();
+        let folder = dir.path().join("kanban/1.2.0");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("plugin.json"), manifest(serde_json::json!({}))).unwrap();
+        fs::write(folder.join("index.js"), "").unwrap();
+        assert!(plugins.library().version("kanban", "1.2.0").is_none());
+        plugins.reload();
+        let after = plugins.library();
+        assert!(
+            after
+                .version("kanban", "1.2.0")
+                .is_some_and(|one| one.serving)
+        );
+        assert!(after.version("progress", "1.0.0").is_some());
+        // A request that took the library before the reload answers from it to the end.
+        assert!(before.version("kanban", "1.2.0").is_none());
+        assert!(before.version("progress", "1.0.0").is_some());
     }
 
     #[test]
