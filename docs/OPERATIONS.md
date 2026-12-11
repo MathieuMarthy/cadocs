@@ -46,6 +46,7 @@ A new `CADOCS_PUBLIC_URL` on the same data logs everyone out, as browsers keep c
 | --- | --- | --- |
 | `CADOCS_SESSION_DAYS` | `30` | Session lifetime, 1 to 3650, extended by use |
 | `CADOCS_WORKSPACE_CREATION` | `all` | Who creates workspaces: `all`, any user, or `admins`, instance admins only (ADR 0024). Each workspace has its own `CADOCS_WORKSPACE_QUOTA_MB`, so with `all` a user's storage grows with the workspaces they create |
+| `CADOCS_PLUGIN_UPLOAD` | unset | `true` lets the instance admin install and remove plugin versions from the admin screen, with their password, and with no restart (ADR 0036). Unset, empty or `false`, those routes answer `404` and plugins are installed on the server only. **Warning:** a plugin's JavaScript runs on the instance's origin with each user's session, so with this on, whoever holds an instance admin's password can take over every account that loads it. Turn it on only if you trust every instance admin as you trust someone with a shell on the server. Uploads also need `plugins/` writable by the server, on the filesystem of the data folder |
 | `CADOCS_MAX_UPLOAD_MB` | `25` | Largest attachment, 1 to 1048576 |
 | `CADOCS_WORKSPACE_QUOTA_MB` | `0` | Attachment storage per workspace, `0` for no limit, at most 1048576 |
 | `CADOCS_MAX_IMPORT_MB` | `100` | Largest import body, and the most a zip may unpack to, one page or many with their attachments, 1 to 1048576. Written to `data/tmp` as it arrives |
@@ -150,7 +151,7 @@ data/
 ├── cadocs.lock      exclusive lock, held while serving
 ├── cadocs.db        with -wal and -shm while running; the WAL is cut back to 64 MiB after a checkpoint
 ├── files/           attachments, by opaque id, under two folders named from its last four digits (empty with S3)
-├── plugins/         optional, the plugin library: <id>/<version>/, read at startup (PLUGINS.md)
+├── plugins/         optional, the plugin library: <id>/<version>/, read at startup and after an upload (PLUGINS.md)
 └── tmp/             uploads and exports in progress, emptied at startup
 ```
 

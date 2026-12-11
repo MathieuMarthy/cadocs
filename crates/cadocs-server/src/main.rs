@@ -193,6 +193,7 @@ async fn run(config: Config) -> anyhow::Result<()> {
         config.attachments,
     );
     state.workspace_creation = config.workspace_creation;
+    state.plugin_upload = config.plugin_upload;
     state.registration = config.registration;
     state.oidc = config.oidc.into();
     state.plugins = Arc::new(Plugins::load::<BuiltinPlugins>(

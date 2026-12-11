@@ -869,3 +869,63 @@ async fn content_plugin_actions_follow_the_matrix_over_rest() {
         assert_eq!(got.status, want, "{role} offers a missing plugin: {got:?}");
     }
 }
+
+/// The plugin install and removal rows (ADR 0036): with `CADOCS_PLUGIN_UPLOAD` unset, both routes
+/// are `404` to everyone; set, they are the instance admin's, with the password.
+#[tokio::test]
+async fn plugin_installs_follow_the_setting_over_rest() {
+    let manifest = json!({
+        "id": "dark", "version": "2.0.0", "family": "user", "api": 1,
+        "name": { "en": "Dark", "fr": "Sombre" }, "css": "theme.css",
+    });
+    let mut writer = async_zip::base::write::ZipFileWriter::new(Vec::new());
+    for (name, text) in [
+        ("plugin.json", manifest.to_string()),
+        ("theme.css", String::new()),
+    ] {
+        let entry = async_zip::ZipEntryBuilder::new(name.into(), async_zip::Compression::Stored);
+        writer
+            .write_entry_whole(entry, text.as_bytes())
+            .await
+            .unwrap();
+    }
+    let zip = writer.close().await.unwrap();
+    let remove = "/admin/plugins/dark/2.0.0";
+    let password = json!({ "current_password": common::PASSWORD });
+
+    for upload in [None, Some("false"), Some("true")] {
+        let settings: Vec<(&str, &str)> = upload
+            .map(|value| ("CADOCS_PLUGIN_UPLOAD", value))
+            .into_iter()
+            .collect();
+        let api = start_tuned(ORIGIN, "", &settings).await;
+        let reply = api.setup().await;
+        assert_eq!(reply.status, 201, "{reply:?}");
+        let admin = Login::from(&reply);
+        let user = api.add_and_login(BOB, "bob@example.org").await;
+        let on = upload == Some("true");
+        let list = api.get(&admin, "/admin/plugins").await;
+        assert_eq!(list.body["upload"], on, "{upload:?}: {list:?}");
+
+        let anonymous: Vec<(&str, &str)> = Vec::new();
+        for (who, headers, installs, removes) in [
+            ("anonymous", anonymous, 401, 401),
+            ("user", user.headers().to_vec(), 403, 403),
+            ("instance admin", admin.headers().to_vec(), 201, 204),
+        ] {
+            let (installs, removes) = if on { (installs, removes) } else { (404, 404) };
+            let mut with_password = headers.clone();
+            with_password.push(("content-type", "application/zip"));
+            with_password.push(("x-current-password", common::PASSWORD));
+            let got = api
+                .raw("POST", "/admin/plugins", &with_password, &zip)
+                .await;
+            assert_eq!(got.status, installs, "{upload:?} {who} installs: {got:?}");
+            let got = api.send("DELETE", remove, &headers, password.clone()).await;
+            assert_eq!(got.status, removes, "{upload:?} {who} removes: {got:?}");
+            if !on {
+                assert_eq!(got.code(), "not_found", "{upload:?} {who}");
+            }
+        }
+    }
+}

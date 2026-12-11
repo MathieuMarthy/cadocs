@@ -72,6 +72,9 @@ pub struct AppState<S, A> {
     pub setup_code: Arc<str>,
     /// Who may create a workspace (ADR 0024): any user unless set otherwise after `new`.
     pub workspace_creation: WorkspaceCreation,
+    /// Whether the instance admin installs and removes plugins (ADR 0036), set after `new` like
+    /// `workspace_creation`. Off, those routes answer `404`.
+    pub plugin_upload: bool,
     /// Where mail goes, set after `new` and before the router is built. `None` on an instance
     /// that sends none: the routes that need mail are then not even registered (ADR 0026).
     pub mail: Option<Outbox>,
@@ -121,6 +124,7 @@ impl<S, A> Clone for AppState<S, A> {
             password_guesses: self.password_guesses.clone(),
             setup_code: self.setup_code.clone(),
             workspace_creation: self.workspace_creation,
+            plugin_upload: self.plugin_upload,
             mail: self.mail.clone(),
             registration: self.registration,
             oidc: self.oidc.clone(),
@@ -168,6 +172,7 @@ impl<S, A> AppState<S, A> {
                 .expect("the system's random source")
                 .into(),
             workspace_creation: WorkspaceCreation::default(),
+            plugin_upload: false,
             mail: None,
             registration: Registration::default(),
             oidc: Arc::default(),

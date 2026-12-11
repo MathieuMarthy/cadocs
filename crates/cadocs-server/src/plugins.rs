@@ -230,6 +230,14 @@ impl Library {
             .map(|one| &one.plugin)
     }
 
+    /// Every version of `id`, highest first, as the admin list shows them.
+    pub fn versions(&self, id: &str) -> impl Iterator<Item = &Plugin> {
+        self.installed
+            .iter()
+            .filter(move |one| one.plugin.id == id)
+            .map(|one| &one.plugin)
+    }
+
     fn version(&self, id: &str, version: &str) -> Option<&Installed> {
         self.installed
             .iter()
@@ -245,6 +253,8 @@ pub struct Plugins {
     load: fn(&Path) -> Library,
     /// Keeps reloads in order, so a slow one cannot swap in a reading older than the last.
     reloading: Mutex<()>,
+    /// One install or removal at a time, each checked against the library the last one left.
+    changing: tokio::sync::Mutex<()>,
 }
 
 impl Default for Plugins {
@@ -254,6 +264,7 @@ impl Default for Plugins {
             dir: PathBuf::new(),
             load: |_| Library::default(),
             reloading: Mutex::new(()),
+            changing: tokio::sync::Mutex::new(()),
         }
     }
 }
@@ -267,6 +278,7 @@ impl Plugins {
             dir,
             load,
             reloading: Mutex::new(()),
+            changing: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -287,6 +299,46 @@ impl Plugins {
             .unwrap_or_else(PoisonError::into_inner);
         let fresh = Arc::new((self.load)(&self.dir));
         *self.current.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+    }
+
+    /// `install`, then a reload. It runs in its own task, so a client that goes away cannot leave
+    /// a version on disk that the library does not serve.
+    pub async fn install(self: &Arc<Self>, file: tokio::fs::File) -> Result<Plugin, ApiError> {
+        let this = self.clone();
+        let task = tokio::spawn(async move {
+            let _turn = this.changing.lock().await;
+            let plugin = install(file, this.data()?, &this.library()).await?;
+            let reload = this.clone();
+            tokio::task::spawn_blocking(move || reload.reload())
+                .await
+                .map_err(ApiError::internal)?;
+            Ok(plugin)
+        });
+        task.await.map_err(ApiError::internal)?
+    }
+
+    /// `remove`, then a reload, in its own task as `install`.
+    pub async fn remove(self: &Arc<Self>, id: String, version: String) -> Result<(), ApiError> {
+        let this = self.clone();
+        let task = tokio::spawn(async move {
+            let _turn = this.changing.lock().await;
+            let plugins = this.clone();
+            tokio::task::spawn_blocking(move || {
+                remove(plugins.data()?, &plugins.library(), &id, &version)?;
+                plugins.reload();
+                Ok(())
+            })
+            .await
+            .map_err(ApiError::internal)?
+        });
+        task.await.map_err(ApiError::internal)?
+    }
+
+    /// The data folder, which holds `plugins/`.
+    fn data(&self) -> Result<&Path, ApiError> {
+        self.dir
+            .parent()
+            .ok_or_else(|| ApiError::internal("the plugin library has no data folder"))
     }
 }
 
