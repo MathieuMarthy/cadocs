@@ -6,7 +6,7 @@
 
 # The front end, which the binary embeds. Its build checks the editor schema against fixtures of
 # cadocs-content.
-FROM node:26-slim@sha256:5adad64f9a1fca2d51972caa65983634c8a774eb300d72b20f7f2a0f60368072 AS web
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
 WORKDIR /src
 COPY web/package.json web/package-lock.json web/
 RUN npm --prefix web ci
@@ -28,7 +28,7 @@ RUN cargo build --release --locked -p cadocs-server --features "$FEATURES" \
 FROM scratch AS binary
 COPY --from=build /cadocs /cadocs
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /cadocs /usr/local/bin/cadocs
 # Owned by the image's user, so a new named volume is too.
 COPY --from=build --chown=nonroot:nonroot /data /data
