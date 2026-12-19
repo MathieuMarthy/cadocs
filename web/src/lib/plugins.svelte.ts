@@ -27,6 +27,8 @@ export interface Installed {
   family: "content" | "user";
   api: number;
   name: Label;
+  /** What it does and how to use it, `null` when its manifest has none. */
+  description: Label | null;
   js: string | null;
   css: string | null;
   /** The block kinds of a content plugin, without its id. */
@@ -64,11 +66,21 @@ export interface PluginShortcut {
   run: (page: PluginPage) => unknown;
 }
 
+/** A text of the open page's top bar, such as a word count. */
+export interface PluginStatus {
+  plugin: Installed;
+  render: (page: PluginPage) => unknown;
+}
+
 /** What the plugins loaded in this tab added, in load order. */
-export const registered = $state<{ actions: PageAction[]; shortcuts: PluginShortcut[] }>({
+export const registered = $state<{ actions: PageAction[]; shortcuts: PluginShortcut[]; statuses: PluginStatus[] }>({
   actions: [],
   shortcuts: [],
+  statuses: [],
 });
+
+/** The plugins whose `render` threw already, so a failure logs once and not at each keystroke. */
+const statusFailed = new Set<string>();
 
 /** The ids loaded for this session, so a session read again loads nothing twice. */
 const loaded = new Set<string>();
@@ -96,6 +108,7 @@ interface Added {
   open: boolean;
   actions: PageAction[];
   shortcuts: PluginShortcut[];
+  statuses: PluginStatus[];
   blocks: BlockSpec[];
 }
 
@@ -139,6 +152,11 @@ function apiFor(plugin: Installed, added: Added) {
       need(typeof spec.run === "function", plugin, "shortcut needs run");
       added.shortcuts.push({ plugin, keys: keys!, label: spec.label, run: spec.run });
     },
+    status(spec: { render: PluginStatus["render"] }) {
+      user("status");
+      need(typeof spec?.render === "function", plugin, "status needs render");
+      added.statuses.push({ plugin, render: spec.render });
+    },
   };
 }
 
@@ -147,7 +165,7 @@ function apiFor(plugin: Installed, added: Added) {
  * awaited, so a plugin that never settles holds up no other: the API closes once it returns.
  */
 async function start(plugin: Installed, module: Promise<{ default?: unknown }>, since: number) {
-  const added: Added = { open: true, actions: [], shortcuts: [], blocks: [] };
+  const added: Added = { open: true, actions: [], shortcuts: [], statuses: [], blocks: [] };
   const failed = (error: unknown) => console.error(`plugin ${plugin.id} failed to load`, error);
   try {
     // shortcut: a module whose top-level `await` never settles holds up the plugins after it;
@@ -166,6 +184,7 @@ async function start(plugin: Installed, module: Promise<{ default?: unknown }>, 
     added.open = false;
   }
   registered.actions.push(...added.actions);
+  registered.statuses.push(...added.statuses);
   addBlocks(added.blocks);
   for (const shortcut of added.shortcuts) {
     // The first holder keeps it: the app, then plugins in load order.
@@ -288,6 +307,8 @@ export function forgetPlugins() {
   for (const link of links.splice(0)) link.remove();
   registered.actions = [];
   registered.shortcuts = [];
+  registered.statuses = [];
+  statusFailed.clear();
   forgetBlocks();
 }
 
@@ -310,3 +331,15 @@ export async function runPlugin(item: PageAction | PluginShortcut, page: PluginP
   }
 }
 
+/** What a status shows for `page`: its text, or nothing when `render` throws or returns no string. */
+export function statusText(item: PluginStatus, page: PluginPage) {
+  try {
+    const text = item.render(page);
+    need(text == null || typeof text === "string", item.plugin, "a status returns a string");
+    return (text as string | null | undefined) ?? "";
+  } catch (error) {
+    if (!statusFailed.has(item.plugin.id)) console.error(`plugin ${item.plugin.id} failed to render its status`, error);
+    statusFailed.add(item.plugin.id);
+    return "";
+  }
+}

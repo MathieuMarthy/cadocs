@@ -4,5 +4,9 @@
   "family": "user",
   "api": 1,
   "name": { "en": "sepia theme", "fr": "thème sépia" },
+  "description": {
+    "en": "Warm tones over the usual colours, light and dark. Turn it on in your account, it applies at the next page load",
+    "fr": "Des tons chauds sur les couleurs habituelles, claires et sombres. Activez-le dans votre compte, il s'applique au prochain chargement"
+  },
   "css": "theme.css"
 }

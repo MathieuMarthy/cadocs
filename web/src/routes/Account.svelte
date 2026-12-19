@@ -799,7 +799,9 @@
           <ul class="records">
             {#each plugins ?? [] as plugin (plugin.id)}
               <li class="record">
-                <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span></div>
+                <div class="record-who">{labelOf(plugin.name)} <span>{plugin.id} {plugin.version}</span>
+                  {#if plugin.description}<p class="record-note">{labelOf(plugin.description)}</p>{/if}
+                </div>
                 <label class="check">
                   <input
                     type="checkbox"

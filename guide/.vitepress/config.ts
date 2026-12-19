@@ -16,6 +16,8 @@ const pages: Record<string, [string, string][]> = {
     ["single sign-on", "oidc"],
     ["files in S3", "s3"],
     ["plugins", "plugins"],
+    ["plugin uploads", "uploads"],
+    ["plugin catalogue", "catalogue"],
     ["all variables", "variables"],
   ],
   operate: [
@@ -33,6 +35,7 @@ const pages: Record<string, [string, string][]> = {
     ["public links", "shares"],
     ["content plugins", "plugins"],
     ["accounts", "accounts"],
+    ["install plugins", "install-plugins"],
     ["who can do what", "roles"],
   ],
   use: [

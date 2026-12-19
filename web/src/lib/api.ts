@@ -143,6 +143,13 @@ export interface ImportJob {
 
 const JOB_POLL_MS = 1000;
 
+/** Installs a plugin version from its zip (ADR 0036). The body is the zip, so the password rides in a header. */
+export async function installPlugin(file: File, password: string | null) {
+  const headers: Record<string, string> = { "content-type": "application/zip" };
+  if (password !== null) headers["x-current-password"] = encodeURIComponent(password);
+  await call("POST", "/admin/plugins", headers, file);
+}
+
 /** Imports a zip of Markdown files and folders under `parent`, and waits for the job to end. */
 export async function bulkImport(space: string, parent: string | null, file: File) {
   const under = parent ? `?parent_id=${encodeURIComponent(parent)}` : "";

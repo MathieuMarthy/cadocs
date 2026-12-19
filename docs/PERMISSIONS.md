@@ -79,12 +79,14 @@ A workspace always keeps at least one owner. Any change that would remove the la
 | Generate a password reset link | no | yes |
 | Enable or disable an installed user plugin for oneself (Plugins stage) | yes | yes |
 | List the whole library, both families (Plugins stage, `GET /admin/plugins`) | no | yes |
+| Install or remove a plugin version, with `CADOCS_PLUGIN_UPLOAD=true` (ADR 0036) | no | yes |
+| Install or remove a plugin version, with `CADOCS_PLUGIN_UPLOAD` unset | no | no |
 
 Whoever creates a workspace owns it (ADR 0024).
 
 Deleting one's own account, or linking a provider to it, needs the current password, or for an account with none, made by a provider, a session opened in the last 10 minutes ([API.md](API.md#auth-and-session)), so that a stolen session cannot do it. An instance admin deletes their own account that way too, never through the administration routes.
 
-Installing plugin code is not an instance action: only the operator does it, on the server (ADR 0016). A user still sees part of the library: the user plugins they may enable, and, as a workspace admin, the content plugins they may offer ([API.md](API.md#plugins)).
+Installing plugin code is not an instance action unless the operator says so: by default only the operator does it, on the server (ADR 0016). With `CADOCS_PLUGIN_UPLOAD=true`, the instance admin installs and removes plugin versions from the admin screen, with their current password, or a session opened in the last 10 minutes for an account with none, so that a stolen session cannot (ADR 0036). Unset, both routes answer `404` to everyone. A user still sees part of the library: the user plugins they may enable, and, as a workspace admin, the content plugins they may offer ([API.md](API.md#plugins)).
 
 An instance always keeps at least one enabled instance admin. A user who is the last owner of a workspace cannot be deleted until ownership moves or the workspace is deleted. Only enabled owners count, as a disabled one cannot act. Disabling the last enabled owner is allowed: it can be undone, and an instance admin must be able to lock out an account that has no other owner beside it.
 

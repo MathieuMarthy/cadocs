@@ -115,6 +115,15 @@ body {
   color: var(--accent-text);
 }
 
+/* A plugin's text (ADR 0034): short by contract, cut if it is not. */
+.plugin-status {
+  display: inline-block;
+  max-width: 30ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .topbar a {
   color: inherit;
   text-decoration: none;
@@ -1028,6 +1037,14 @@ button.row:hover {
   display: block;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* What a record does, under its name, in the reading face. */
+.record-note {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
 }
 
 .record-link {

@@ -2,6 +2,9 @@
 node_modules/
 dist/
 /guide/.vitepress/cache/
+# The plugin catalogue, built by guide/scripts/catalogue.ts.
+/guide/.vitepress/catalogue.json
+/guide/public/plugins/
 /data/
 *.db
 *.db-shm

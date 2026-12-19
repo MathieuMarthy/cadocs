@@ -1,6 +1,6 @@
 # ADR 0034: Plugin manifest, serving version and public JS API
 
-Status: accepted. Uploads from the admin screen reload the library with no restart (ADR 0036).
+Status: accepted. Uploads from the admin screen reload the library with no restart (ADR 0036). Step U10 adds `cadocs.status` to API `1` ([PLUGINS.md](../PLUGINS.md#the-module)): a new call breaks no plugin written for `1`, so the number stays, and a plugin using it on an older release fails to load as any refused call does.
 
 ## Context
 
@@ -55,7 +55,7 @@ export default function (cadocs) {
 }
 ```
 
-A content plugin may call `block` only. A user plugin may call `export`, `button` and `shortcut`, never `block`. Any other call throws.
+A content plugin may call `block` only. A user plugin may call `export`, `button` and `shortcut`, and `status` since step U10, never `block`. Any other call throws.
 
 - `cadocs.block({ kind, label, keywords, create, view })` registers one of the manifest's `kinds`. `label` is `{ en, fr }` and `keywords` a list of words, both for the slash menu. `create()` returns the initial `{ data, text }` of a new block. `view({ dom, data, text, editable, set })` fills the element `dom` with the block and may return `{ update(data, text), destroy() }`. `set(data, text)` writes both attributes in one transaction, and only when `editable`. `editable` is `false` in a read-only page, a revision and its diff. The plugin never gets the editor, so it reaches only its own block. When `editable` changes, the view is destroyed and made again.
 - `cadocs.export({ label, extension, run })` adds an entry to the page menu. `run(page)` gets `{ id, title, doc }`, where `doc` is the ProseMirror JSON of the document loaded in the tab, and returns a `Blob` or a string, which the browser saves as `<title>.<extension>`.

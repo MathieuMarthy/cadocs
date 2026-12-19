@@ -210,3 +210,46 @@ async fn a_restore_refuses_a_folder_that_is_no_backup() {
     assert!(stderr(&output).contains("cadocs.db"), "{}", stderr(&output));
     assert!(!data.path().join("cadocs.db").exists());
 }
+
+/// Writes a user theme into the data folder's `plugins/`, as an install does.
+fn install_theme(data: &Path, version: &str) {
+    let folder = data.join("plugins/dark").join(version);
+    std::fs::create_dir_all(&folder).unwrap();
+    let manifest = json!({
+        "id": "dark", "version": version, "family": "user", "api": 1,
+        "name": { "en": "Dark", "fr": "Sombre" }, "css": "theme.css", "enabled_by_default": true,
+    });
+    std::fs::write(folder.join("plugin.json"), manifest.to_string()).unwrap();
+    std::fs::write(folder.join("theme.css"), version).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_brings_back_the_installed_plugins_and_only_those() {
+    let (api, ada, _page, _image) = wiki().await;
+    install_theme(api.dir(), "1.0.0");
+    install_theme(api.dir(), "2.0.0");
+    let backup = TempDir::new().unwrap();
+    let output = cadocs(api.dir(), &["backup", arg(backup.path())]).await;
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    // A version removed since the last backup must not come back with the next one.
+    std::fs::remove_dir_all(api.dir().join("plugins/dark/2.0.0")).unwrap();
+    let output = cadocs(api.dir(), &["backup", arg(backup.path())]).await;
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let restored = TempDir::new().unwrap();
+    let output = cadocs(restored.path(), &["restore", arg(backup.path())]).await;
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let copy = start_in(restored).await;
+    let cookie = [("cookie", ada.cookie.as_str())];
+    let reply = copy
+        .outside("GET", "/plugins/dark/1.0.0/theme.css", &cookie)
+        .await;
+    assert_eq!(reply.status, 200, "{reply:?}");
+    assert_eq!(reply.bytes, b"1.0.0");
+    let reply = copy
+        .outside("GET", "/plugins/dark/2.0.0/theme.css", &cookie)
+        .await;
+    assert_eq!(reply.status, 404, "{reply:?}");
+}

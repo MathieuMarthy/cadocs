@@ -65,6 +65,8 @@ interface Callbacks {
   onCommentActivated: (id: string) => void;
   /** Whether the selection holds text to comment on changed. */
   onSelection: (hasText: boolean) => void;
+  /** The document changed, here or in another tab. */
+  onChanged: () => void;
 }
 
 const commands = commandsOf(entries);
@@ -123,6 +125,7 @@ export function openPage(page: string, elements: Elements, options: Options, cal
       }),
     ],
     editorProps: { attributes: { "aria-label": t("editor.content") } },
+    onUpdate: () => callbacks.onChanged(),
   });
   provider.params = { schema: fingerprint(schemaText(editor.schema)) };
   provider.connect();

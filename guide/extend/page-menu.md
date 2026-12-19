@@ -4,17 +4,19 @@ This page is for developers. At its end, a plugin of yours adds an entry to each
 
 It is a `user` plugin with a module. You need a test server and the steps of [write a plugin](./write).
 
+The catalogue's `word-count` ([plugin catalogue](../configure/catalogue)) started as this plugin. Since version 1.1.0 it shows the count in the page's top bar with `status` instead, described in [the module and its API](#the-module-and-its-api), and its files are in [`plugins/word-count/`](https://github.com/MathieuMarthy/cadocs/tree/main/plugins/word-count) of the repository. Yours is `my-word-count`, so a server can hold both.
+
 ## Steps
 
-1. Make the folder `data/plugins/word-count/1.0.0/` and its `plugin.json`:
+1. Make the folder `data/plugins/my-word-count/1.0.0/` and its `plugin.json`:
 
    ```json
    {
-     "id": "word-count",
+     "id": "my-word-count",
      "version": "1.0.0",
      "family": "user",
      "api": 1,
-     "name": { "en": "word count", "fr": "nombre de mots" },
+     "name": { "en": "my word count", "fr": "mon nombre de mots" },
      "js": "index.js"
    }
    ```
@@ -42,7 +44,7 @@ It is a `user` plugin with a module. You need a test server and the steps of [wr
 
    `Mod` is `Ctrl`, or `⌘` on a Mac.
 
-3. Restart the server. In your account, under `plugins`, tick `use word count`, then reload the page.
+3. Restart the server. In your account, under `plugins`, tick `use my word count`, then reload the page.
 
 4. Open a page and type `One two three four five`. In the page's `more actions` menu, `count words` shows above `move to trash`. Click it: the browser says `5 words`. Press `Ctrl+Shift+K` (`⌘⇧K` on a Mac): the same. Press `?` outside the text: `count words` is in the list of shortcuts.
 

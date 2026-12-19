@@ -55,6 +55,8 @@ pub struct Config {
     pub files: FileStoreConfig,
     /// Who may create a workspace (ADR 0024).
     pub workspace_creation: WorkspaceCreation,
+    /// Whether the instance admin installs and removes plugins from the admin screen (ADR 0036).
+    pub plugin_upload: bool,
     /// The relay mail goes through, or `None` for an instance that sends none (ADR 0026).
     pub mail: Option<SmtpConfig>,
     /// Whether people register by themselves: by mail (ADR 0026), or through `oidc`.
@@ -259,6 +261,7 @@ impl Config {
             attachments: read.attachment_limits()?,
             files: read.file_store()?,
             workspace_creation: read.workspace_creation()?,
+            plugin_upload: read.plugin_upload()?,
             mail: read.mail()?,
             registration: read.registration()?,
             oidc: read.oidc()?,
@@ -404,6 +407,16 @@ impl<F: Fn(&str) -> Option<String>> Reader<F> {
             None | Some("all") => Ok(WorkspaceCreation::All),
             Some("admins") => Ok(WorkspaceCreation::Admins),
             Some(other) => bail!("invalid {name}: {other:?}, expected all or admins"),
+        }
+    }
+
+    /// Empty counts as unset, as for `CADOCS_RUN_AS`.
+    fn plugin_upload(&self) -> anyhow::Result<bool> {
+        let name = "CADOCS_PLUGIN_UPLOAD";
+        match (self.0)(name).as_deref() {
+            None | Some("" | "false") => Ok(false),
+            Some("true") => Ok(true),
+            Some(other) => bail!("invalid {name}: {other:?}, expected true or false"),
         }
     }
 
@@ -1082,6 +1095,31 @@ mod tests {
             let message = error.to_string();
             assert!(message.contains("CADOCS_WORKSPACE_CREATION"), "{message}");
         }
+    }
+
+    #[test]
+    fn plugin_uploads_are_off_unless_set_to_true() {
+        assert!(!config(&[]).unwrap().plugin_upload);
+        assert!(
+            !config(&[("CADOCS_PLUGIN_UPLOAD", "")])
+                .unwrap()
+                .plugin_upload
+        );
+        assert!(
+            !config(&[("CADOCS_PLUGIN_UPLOAD", "false")])
+                .unwrap()
+                .plugin_upload
+        );
+        assert!(
+            config(&[("CADOCS_PLUGIN_UPLOAD", "true")])
+                .unwrap()
+                .plugin_upload
+        );
+        let error = config(&[("CADOCS_PLUGIN_UPLOAD", "yes")]).unwrap_err();
+        assert!(
+            error.to_string().contains("CADOCS_PLUGIN_UPLOAD"),
+            "{error}"
+        );
     }
 
     const KEYCLOAK: [(&str, &str); 4] = [

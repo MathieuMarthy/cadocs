@@ -9,7 +9,7 @@ pub mod exports;
 mod groups;
 mod imports;
 pub mod invitations;
-mod markdown;
+pub(crate) mod markdown;
 mod oidc;
 mod pages;
 mod passkeys;
@@ -168,6 +168,16 @@ impl ApiError {
             retry_after: Some(whole_secs(wait)),
             ..Self::new(ErrorCode::RateLimited)
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn code(&self) -> ErrorCode {
+        self.code
+    }
+
+    #[cfg(test)]
+    pub(crate) fn field(&self, name: &str) -> Option<&'static str> {
+        self.fields.get(name).copied()
     }
 
     /// Logs the cause and hides it from the client.

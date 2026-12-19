@@ -194,6 +194,10 @@ The icons, the action menu, the drawer and the lowercase labels come from ADR 00
 
 A 14px square with a 1px `ink` border on `bg`, filled with `ink` inside a 2px `bg` ring when on, before its label in mono 13px, the row `control-height` tall. The whole row is the label. Focus as for buttons. In forced colors, the system's own box, since the fill would not show.
 
+### Drop zone
+
+A 1px dashed `line` frame with `space-4` padding, its sentence in `muted` mono 13px, then a primary button that picks the same file. The frame turns `ink` while a file is dragged over it. Step U5, for plugin zips; Brut has none.
+
 ### Dialog
 
 A modal surface for a task that needs the page to wait, such as the share dialog.

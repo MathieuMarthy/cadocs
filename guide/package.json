@@ -4,8 +4,8 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev",
-    "build": "vitepress build",
+    "dev": "node scripts/catalogue.ts && vitepress dev",
+    "build": "node scripts/catalogue.ts && vitepress build",
     "preview": "vitepress preview",
     "screens": "node scripts/screens.ts"
   },
