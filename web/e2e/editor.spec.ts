@@ -548,8 +548,9 @@ test("a code block shows its language, and its fence edits it", async ({ left, r
 
   // With the caret elsewhere: inside, the fence takes the label's place.
   await left.keyboard.press("Control+Home");
-  const label = await block(left).evaluate((pre) => getComputedStyle(pre, "::before").content);
-  expect(label).toBe('"rust"');
+  // The editor reads the caret's move a few milliseconds after the key.
+  const label = () => block(left).evaluate((pre) => getComputedStyle(pre, "::before").content);
+  await expect.poll(label).toBe('"rust"');
   await left.keyboard.press("ArrowDown");
   await left.keyboard.press("Home");
   await left.keyboard.press("ArrowLeft");
