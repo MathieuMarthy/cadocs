@@ -6,7 +6,7 @@
 
 # The front end, which the binary embeds. Its build checks the editor schema against fixtures of
 # cadocs-content.
-FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 WORKDIR /src
 COPY web/package.json web/package-lock.json web/
 RUN npm --prefix web ci
@@ -15,7 +15,7 @@ COPY crates/cadocs-content/tests crates/cadocs-content/tests
 RUN npm --prefix web run build
 
 # Bookworm's glibc 2.36, the oldest a release binary asks for. The toolchain is the one CI pins.
-FROM rust:1.100.1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
+FROM rust:1.100.1-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a AS build
 ARG FEATURES=""
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
